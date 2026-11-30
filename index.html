@@ -2,6 +2,19 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
+<style id="antiframe">html{visibility:hidden}</style>
+<script>
+/* Anti-framing: halaman tidak boleh ditanam/ditumpuk di dalam halaman lain */
+(function(){
+  var framed=false; try{ framed = window.top !== window.self; }catch(e){ framed = true; }
+  if(!framed){ var a=document.getElementById('antiframe'); if(a) a.remove(); return; }
+  try{ window.top.location = window.self.location; }catch(e){}
+  document.addEventListener('DOMContentLoaded',function(){
+    document.documentElement.style.visibility='visible';
+    document.body.innerHTML='<div style="font-family:sans-serif;color:#fff;background:#7f1d1d;position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center"><div><h2>Halaman diblokir</h2><p>Portal ujian tidak boleh dibuka di dalam halaman/aplikasi lain. Buka langsung dari alamat resmi atau ikon aplikasi.</p></div></div>';
+  });
+})();
+</script>
 <meta name="theme-color" content="#0E1830">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title> PORTAL UJIAN SMA NUGRAHA BANDUNG</title>
@@ -171,12 +184,15 @@
    KONFIGURASI
    ===================================================================== */
 const CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbyQZtkImp91p0hY6OKRzVTHtcpvYg752Bqxks0iwG-v9aW2rF4HwcR8Th3p12cAbehv/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
+  API_URL: 'https://script.google.com/macros/s/AKfycby43hzQt-4b9HgbRfn5ceMFn068u2LJrJ5VHGyaaVX2V7pLzV-Iw1g745etUektpSEd/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
   HEARTBEAT_MS: 45000,    // sinkron status ujian ke server (dijarangkan + diacak agar 500 siswa tidak serentak)
   LOCKED_POLL_MS: 15000,  // saat terkunci: cek apakah proktor membuka kunci
   MONITOR_MS: 10000,      // refresh monitoring admin
   THEME: 'dark',          // 'dark' = biru malam lembut | 'sky' = biru langit terang
   BG_PHOTO: true,         // true = tampilkan foto sekolah (gambar_sekolah.jpg) sebagai latar
+  LAYOUT_GUARD: true,     // blokir split-screen, jendela mengambang & layar tumpang tindih (overlay) selama ujian
+  SPLIT_MIN_RATIO: 0.88,  // jendela dianggap terpecah jika lebar < 88% lebar layar (zoom-aman, memakai rasio aspek)
+  SPLIT_MIN_RATIO_H: 0.55,// HP/tablet posisi tegak: tinggi < 55% tinggi layar dianggap split atas-bawah (keyboard layar masih ditoleransi)
   AI_GUARD: true,         // pantau fokus, ekstensi/asisten AI, PiP, split-screen
   BLOCK_MULTI_SCREEN: true, // tolak mulai ujian jika terdeteksi lebih dari satu layar (Chrome/Edge)
   MOBILE: {
@@ -417,6 +433,7 @@ const RULES = [
   'Ujian berjalan dalam mode layar penuh. Keluar dari layar penuh dihitung sebagai pelanggaran.',
   'Berpindah tab, membuka aplikasi lain, atau meminimalkan jendela dihitung sebagai pelanggaran.',
   'Klik kanan, salin, tempel, F12, dan pintasan keyboard tertentu dinonaktifkan.',
+  'Split-screen, jendela mengambang (pop-up view / slide over), dan layar yang ditumpuki aplikasi atau panel lain dilarang. Soal langsung disembunyikan dan dicatat sebagai pelanggaran sampai tampilan kembali penuh.',
   'Dilarang membuka Google Gemini, ChatGPT, Copilot, atau AI lain di tab, aplikasi, panel samping, maupun perangkat lain. Perpindahan fokus dan aplikasi AI yang terdeteksi dicatat sebagai pelanggaran.',
   'Jika pelanggaran mencapai batas, ujian terkunci otomatis dan hanya proktor yang dapat membukanya.',
   'Pelanggaran tersimpan di server. Memuat ulang halaman tidak mereset hitungan.',
@@ -506,6 +523,7 @@ async function beginExam(examId, resume = false) {
   if (!examId) return;
   if (!resume && CONFIG.AI_GUARD) {
     if (navigator.webdriver) return toast('Peramban otomatis / agen AI terdeteksi. Gunakan peramban biasa tanpa otomatisasi.', 'err', 7000);
+    if (CONFIG.LAYOUT_GUARD && layoutIssue()) return toast('Layar terdeteksi terbagi / tidak penuh (split-screen atau jendela mengambang). Tutup aplikasi lain, buat jendela ini satu layar penuh, lalu coba lagi.', 'err', 7000);
     if (CONFIG.BLOCK_MULTI_SCREEN && window.screen && window.screen.isExtended) return toast('Terdeteksi lebih dari satu layar. Lepas layar tambahan (monitor kedua/proyektor) lalu coba lagi.', 'err', 7000);
   }
   let noFS = false;
@@ -710,22 +728,94 @@ function attachAIGuards(on) {
   // 4) Layar kedua
   if (window.screen && screen.addEventListener) on(screen, 'change', () => { if (screen.isExtended) violation('screen', 'Layar kedua terdeteksi'); });
 
-  // 5) Split-screen / jendela mengambang di HP & tablet (lebar jendela mengecil)
-  let base = null, rt = 0;
-  const measure = () => { base = window.innerWidth; };
-  setTimeout(measure, 800);
-  on(window, 'orientationchange', () => setTimeout(measure, 800));
-  on(window, 'resize', () => {
-    clearTimeout(rt);
-    rt = setTimeout(() => { if (X && X.state === 'run' && X.noFS && base && window.innerWidth < base * 0.85) violation('split', 'Ukuran layar mengecil (split-screen / jendela mengambang)'); }, 500);
-  });
+  if (CONFIG.LAYOUT_GUARD) attachLayoutGuard(on);
+}
+/* =====================================================================
+   PENJAGA TAMPILAN: split-screen, jendela mengambang, layar tumpang tindih
+   ===================================================================== */
+/** Mengembalikan teks penyebab jika tampilan tidak penuh / terbagi, atau '' jika normal. */
+function layoutIssue() {
+  try {
+    const iw = window.innerWidth, ih = window.innerHeight, sw = screen.width, sh = screen.height;
+    if (!iw || !ih || !sw || !sh) return '';
+    const land = iw > ih, a = Math.min(sw, sh), b = Math.max(sw, sh);
+    const SW = land ? b : a, SH = land ? a : b;                 // ukuran layar sesuai orientasi sekarang
+    // Aturan 1 (zoom-aman): rasio aspek jendela dibanding rasio aspek layar. Split kiri-kanan / jendela mengambang -> aspek mengecil
+    const aspectRatio = (iw / ih) / (SW / SH);
+    if ((MOBILE || inFS()) && aspectRatio < CONFIG.SPLIT_MIN_RATIO) return 'Lebar jendela mengecil (split-screen / jendela mengambang)';
+    // Aturan 2 (HP/tablet): lebar absolut jauh di bawah lebar layar (aman terhadap zoom karena MOBILE tidak memakai zoom peramban)
+    if (MOBILE && iw < SW * CONFIG.SPLIT_MIN_RATIO) return 'Lebar jendela lebih kecil dari layar (split-screen)';
+    // Aturan 3 (HP/tablet tegak): split atas-bawah. Keyboard layar masih ditoleransi (lebih longgar saat form difokuskan)
+    if (MOBILE && !land) {
+      const typing = document.activeElement && document.activeElement.tagName === 'IFRAME';
+      const lim = typing ? Math.min(0.38, CONFIG.SPLIT_MIN_RATIO_H) : CONFIG.SPLIT_MIN_RATIO_H;
+      if (ih < SH * lim) return 'Tinggi jendela mengecil (split-screen atas-bawah)';
+    }
+  } catch (e) {}
+  return '';
+}
+/** Elemen asing (bukan milik portal) yang menutupi halaman: overlay ekstensi, panel melayang, dsb. */
+function foreignOverlay() {
+  try {
+    const W = window.innerWidth, H = window.innerHeight;
+    const pts = [[.5, .5], [.15, .3], [.85, .3], [.15, .75], [.85, .75], [.5, .2], [.5, .85], [.05, .5], [.95, .5]];
+    for (const [fx, fy] of pts) {
+      const el = document.elementFromPoint(Math.round(W * fx), Math.round(H * fy));
+      if (!el || el === document.body || el === document.documentElement) continue;
+      if (el.closest && el.closest('#app,#layer,#toasts')) continue;
+      return (el.tagName || 'elemen').toLowerCase() + (el.id ? '#' + el.id : '');
+    }
+  } catch (e) {}
+  return '';
+}
+function showSplitBlock(why) {
+  if ($('#splitblock')) { const w = $('#splitwhy'); if (w) w.textContent = why; return; }
+  const el = document.createElement('div'); el.id = 'splitblock';
+  el.className = 'pointer-events-auto fixed inset-0 z-[97] flex items-center justify-center bg-slate-950 p-6 text-center';
+  el.innerHTML = `<div class="max-w-md"><div class="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-red-500/20 text-red-300 danger-glow">${ic('layout-panel-left', 'w-8 h-8')}</div>
+    <h2 class="text-2xl font-extrabold text-white">Tampilan tidak penuh</h2>
+    <p class="mt-2 text-sm text-slate-300">Soal disembunyikan karena terdeteksi <b>split-screen, jendela mengambang, atau layar tertutup</b>. Waktu ujian tetap berjalan.</p>
+    <p class="mt-3 rounded-xl bg-black/30 px-3 py-2 text-xs text-red-200">Penyebab: <span id="splitwhy">${esc(why)}</span></p>
+    <p class="mt-3 text-sm text-slate-400">Tutup aplikasi/jendela lain dan kembalikan ke satu layar penuh. Halaman ini terbuka otomatis setelah tampilan normal.</p></div>`;
+  $('#layer').appendChild(el); icons();
+}
+function hideSplitBlock() { $('#splitblock')?.remove(); }
+
+function attachLayoutGuard(on) {
+  let bad = 0, good = 0, active = false, quietUntil = Date.now() + 1500, shot = 0;
+  const check = () => {
+    if (!X) return;
+    if (X.state === 'done') { hideSplitBlock(); return; }
+    if (!X.noFS && !inFS()) { bad = 0; return; }           // layar sedang dijeda karena keluar layar penuh (sudah dicatat)
+    if (Date.now() < quietUntil) return;                   // beri waktu saat rotasi layar / masuk layar penuh
+    const fo = layoutIssue() ? '' : foreignOverlay();
+    const why = layoutIssue() || (fo ? 'Ada panel/overlay lain menutupi halaman (' + fo + ')' : '');
+    if (why) {
+      good = 0; bad++;
+      if (bad >= 2 && !active) {                           // 2 sampel berturut (~1 detik) agar tidak salah deteksi
+        active = true; showSplitBlock(why);
+        if (X.state === 'run') { X.lastV = 0; violation('split', why); }
+      } else if (active) showSplitBlock(why);
+    } else {
+      bad = 0;
+      if (active && ++good >= 2) { active = false; hideSplitBlock(); X.lastV = Date.now() + 1500; }
+    }
+  };
+  X.timers.push(setInterval(check, 500));
+  const soon = () => { quietUntil = Date.now() + 900; };
+  on(window, 'orientationchange', soon);
+  if (screen.orientation && screen.orientation.addEventListener) on(screen.orientation, 'change', soon);
+  on(window, 'resize', () => { clearTimeout(shot); shot = setTimeout(check, 250); });
+  if (window.visualViewport) on(window.visualViewport, 'resize', () => { clearTimeout(shot); shot = setTimeout(check, 250); });
+  on(document, 'visibilitychange', () => { if (!document.hidden) { quietUntil = Date.now() + 600; } });
+  setTimeout(() => { quietUntil = 0; check(); }, 1200);    // cek pertama setelah halaman stabil (termasuk saat lanjut setelah refresh)
 }
 function cleanupExam() { keepAwake(false); if (!X) return; X.off.forEach(f => f()); X.timers.forEach(clearInterval); X = null; }
 
 /* ---- lockout / selesai ---- */
 function showLockout(kind) {
   if (!X) return; keepAwake(false); X.state = kind === 'time' ? 'done' : 'locked';
-  $('#frm')?.remove(); $('#pause')?.remove(); $('#warn')?.remove(); $('#lockout')?.remove(); X.link = '';
+  $('#frm')?.remove(); $('#pause')?.remove(); $('#warn')?.remove(); $('#splitblock')?.remove(); $('#lockout')?.remove(); X.link = '';
   if (kind === 'time') { X.timers.forEach(clearInterval); X.timers = []; api('finishExam', { sessionId: X.sid, reason: 'timeout' }).catch(() => {}); sessionStorage.removeItem('cbt_exam'); if (inFS()) exitFS().catch(() => {}); }
   const cheat = kind === 'cheat';
   const el = document.createElement('div'); el.id = 'lockout';
@@ -752,7 +842,7 @@ function endExam() {
   keepAwake(false);
   if (!X) return; X.state = 'done'; X.timers.forEach(clearInterval); X.timers = []; sessionStorage.removeItem('cbt_exam');
   if (inFS()) exitFS().catch(() => {});
-  $('#frm')?.remove(); $('#pause')?.remove();
+  $('#frm')?.remove(); $('#pause')?.remove(); $('#splitblock')?.remove();
   const el = document.createElement('div'); el.id = 'lockout'; el.className = 'pointer-events-auto fixed inset-0 z-[99] flex items-center justify-center bg-slate-950 p-6 text-center';
   el.innerHTML = `<div class="enter max-w-md"><div class="mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full bg-emerald-500/15 text-emerald-300">${ic('check-circle-2', 'w-12 h-12')}</div>
     <h1 class="text-3xl font-extrabold text-white">Ujian selesai</h1><p class="mt-3 text-slate-300">Terima kasih, ${esc(S.user.nama)}. Pengerjaan Anda telah dicatat.</p>
