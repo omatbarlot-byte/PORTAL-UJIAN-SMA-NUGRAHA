@@ -233,12 +233,15 @@
    KONFIGURASI
    ===================================================================== */
 var CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbyN0pH72prkEN0G7KgaEOfVXGPZBRjHd-PM9hjaAG8wgIaNSl_wQ3v3T5EMVzj1VXPX/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
+  API_URL: 'https://script.google.com/macros/s/AKfycbwGdl84MS_sXhn3L1o7hB_cf-s_BTvUGzw9_SiX646By68Jhpsao7wIoEeA2ILASBwB/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
   HEARTBEAT_MS: 45000,    // sinkron status ujian ke server (dijarangkan + diacak agar 500 siswa tidak serentak)
   LOCKED_POLL_MS: 15000,  // saat terkunci: cek apakah proktor membuka kunci
   MONITOR_MS: 10000,      // refresh monitoring admin
   THEME: 'dark',          // 'dark' = biru malam lembut | 'sky' = biru langit terang
   BG_PHOTO: true,         // true = tampilkan foto sekolah (gambar_sekolah.jpg) sebagai latar
+  AWAY_GUARD: true,       // pantau siswa yang keluar dari halaman ujian (pindah aplikasi / tab / minimize / jendela lain)
+  AWAY_STRIKE_SEC: 8,     // tiap N detik berada di luar halaman ujian = +1 pelanggaran tambahan (0 = nonaktif)
+  AWAY_LOCK_SEC: 30,      // di luar halaman ujian >= N detik = ujian langsung TERKUNCI (0 = nonaktif)
   LAYOUT_GUARD: true,     // blokir split-screen, jendela mengambang & layar tumpang tindih (overlay) selama ujian
   SPLIT_MIN_RATIO: 0.88,  // jendela dianggap terpecah jika lebar < 88% lebar layar (zoom-aman, memakai rasio aspek)
   SPLIT_MIN_RATIO_H: 0.55,// HP/tablet posisi tegak: tinggi < 55% tinggi layar dianggap split atas-bawah (keyboard layar masih ditoleransi)
@@ -713,7 +716,7 @@ function viewAdminLogin() {
 }
 var RULES = [
     'Ujian berjalan dalam mode layar penuh. Keluar dari layar penuh dihitung sebagai pelanggaran.',
-    'Berpindah tab, membuka aplikasi lain, atau meminimalkan jendela dihitung sebagai pelanggaran.',
+    'Berpindah tab, membuka aplikasi lain, atau meminimalkan jendela dihitung sebagai pelanggaran. Soal langsung disembunyikan selama Anda di luar halaman ujian.' + (CONFIG.AWAY_GUARD && CONFIG.AWAY_STRIKE_SEC > 0 ? ' Setiap ' + CONFIG.AWAY_STRIKE_SEC + ' detik di luar halaman menambah 1 pelanggaran' : '') + (CONFIG.AWAY_GUARD && CONFIG.AWAY_LOCK_SEC > 0 ? ', dan lebih dari ' + CONFIG.AWAY_LOCK_SEC + ' detik membuat ujian langsung terkunci.' : '.'),
     'Klik kanan, salin, tempel, F12, dan pintasan keyboard tertentu dinonaktifkan.',
     'Split-screen, jendela mengambang (pop-up view / slide over), dan layar yang ditumpuki aplikasi atau panel lain dilarang. Soal langsung disembunyikan dan dicatat sebagai pelanggaran sampai tampilan kembali penuh.',
     'Dilarang membuka Google Gemini, ChatGPT, Copilot, atau AI lain di tab, aplikasi, panel samping, maupun perangkat lain. Perpindahan fokus dan aplikasi AI yang terdeteksi dicatat sebagai pelanggaran.',
@@ -1034,7 +1037,7 @@ function setConn(ok) {
         c.querySelector('span:last-child').textContent = ok ? 'Terhubung' : 'Terputus — mencoba lagi';
     }
 }
-function applySession(s) {
+function applySession(s, hold) {
     if (!X || !s)
         return;
     X.v = s.violations;
@@ -1047,7 +1050,7 @@ function applySession(s) {
     else if (s.status === 'Selesai' && X.state !== 'done') {
         s.note === 'Waktu habis' ? showLockout('time') : endExam();
     }
-    else if (s.status === 'Sedang Mengerjakan' && X.state === 'locked')
+    else if (s.status === 'Sedang Mengerjakan' && X.state === 'locked' && !hold)
         resumeAfterUnlock();
 }
 function heartbeat() {
@@ -1110,7 +1113,15 @@ function violation(type, label) {
     X.v++;
     updBadge();
     var n = X.v, lock = n >= X.max;
-    api('logViolation', { sessionId: X.sid, type: type, detail: label }).then(function (r) { setConn(true); applySession(r.session); }).catch(function () { setConn(false); X.pending.push({ type: type, detail: label }); });
+    var x = X;
+    x.inflight = (x.inflight || 0) + 1;
+    x.q = (x.q || Promise.resolve()).then(function () { return api('logViolation', { sessionId: x.sid, type: type, detail: label }).then(function (r) { x.inflight--; if (X === x) {
+        setConn(true);
+        applySession(r.session, x.inflight > 0);
+    } }, function () { x.inflight--; if (X === x) {
+        setConn(false);
+        x.pending.push({ type: type, detail: label });
+    } }); });
     if (lock)
         return showLockout('cheat');
     showWarn("Peringatan! Anda meninggalkan halaman ujian (Pelanggaran ke-".concat(n, " dari ").concat(X.max, ")"), label);
@@ -1134,7 +1145,7 @@ function showPause() {
     var el = document.createElement('div');
     el.id = 'pause';
     el.className = 'pointer-events-auto fixed inset-0 z-[88] flex items-center justify-center bg-slate-950 p-6 text-center';
-    el.innerHTML = "<div class=\"max-w-md\"><div class=\"mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-amber-500/15 text-amber-300\">".concat(ic('maximize', 'w-8 h-8'), "</div>\n    <h2 class=\"text-2xl font-extrabold text-white\">Kembali ke layar penuh</h2><p class=\"mt-2 text-sm text-slate-400\">Soal disembunyikan sampai Anda masuk kembali ke mode layar penuh. Waktu ujian tetap berjalan.</p>\n    <button class=\"btn btn-primary mt-6\" id=\"fsback\">").concat(ic('maximize', 'w-4 h-4'), " Lanjutkan ujian</button></div>");
+    el.innerHTML = "<div class=\"max-w-md\"><div class=\"mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-amber-500/15 text-amber-300\">".concat(ic('maximize', 'w-8 h-8'), "</div>\n    <h2 class=\"text-2xl font-extrabold text-white\">Kembali ke layar penuh</h2><p class=\"mt-2 text-sm text-slate-400\">Soal disembunyikan sampai Anda masuk kembali ke mode layar penuh. Waktu ujian tetap berjalan, dan waktu di luar layar penuh dihitung sebagai pelanggaran.</p>\n    <button class=\"btn btn-primary mt-6\" id=\"fsback\">").concat(ic('maximize', 'w-4 h-4'), " Lanjutkan ujian</button></div>");
     $('#layer').appendChild(el);
     icons();
     $('#fsback').onclick = function () { return __awaiter(_this, void 0, void 0, function () { var e_11; return __generator(this, function (_a) {
@@ -1155,18 +1166,112 @@ function showPause() {
         }
     }); }); };
 }
+function awayReason() {
+    if (document.hidden)
+        return ['tab', 'Berpindah tab / meminimalkan jendela'];
+    if (!document.hasFocus())
+        return ['focus', 'Fokus halaman hilang (aplikasi, panel, atau jendela lain aktif)'];
+    if (!X.noFS && !inFS())
+        return ['fullscreen', 'Keluar dari layar penuh'];
+    return null;
+}
+function awayBegin(type, label) {
+    if (!X || X.state !== 'run' || X.away)
+        return;
+    if (X.awayArm && Date.now() < X.awayArm)
+        return;
+    if (!CONFIG.AWAY_GUARD)
+        return violation(type, label);
+    X.away = { since: Date.now(), strikes: 0, ok: 0 };
+    violation(type, label);
+    if (X && X.state === 'run' && (document.hidden || !document.hasFocus()))
+        showAwayCover();
+}
+function awayTick() {
+    var _a, _b;
+    if (!X)
+        return;
+    if (X.state !== 'run') {
+        if (X.away)
+            X.away = null;
+        (_a = $('#awaycover')) === null || _a === void 0 ? void 0 : _a.remove();
+        return;
+    }
+    if (!CONFIG.AWAY_GUARD)
+        return;
+    var r = awayReason();
+    if (r && !X.away)
+        return awayBegin(r[0], r[1]);
+    if (!X.away)
+        return;
+    if (r) {
+        X.away.ok = 0;
+        awayCheck();
+        if (X && X.state === 'run') {
+            if (!$('#awaycover') && (document.hidden || !document.hasFocus()))
+                showAwayCover();
+            var el = $('#awaysec'), lim = +CONFIG.AWAY_LOCK_SEC || 0;
+            if (el)
+                el.textContent = lim > 0 ? 'Terkunci otomatis dalam ' + Math.max(0, Math.ceil(lim - (Date.now() - X.away.since) / 1000)) + ' detik' : '';
+        }
+    }
+    else if (++X.away.ok >= 2) {
+        awayCheck();
+        if (X)
+            X.away = null;
+        (_b = $('#awaycover')) === null || _b === void 0 ? void 0 : _b.remove();
+    }
+}
+function awayCheck() {
+    var A = X && X.away;
+    if (!A || X.state !== 'run' || X.grace)
+        return;
+    var sec = (Date.now() - A.since) / 1000, lim = +CONFIG.AWAY_LOCK_SEC || 0, step = +CONFIG.AWAY_STRIKE_SEC || 0;
+    if (lim > 0 && sec >= lim)
+        return lockNow('Meninggalkan halaman ujian ' + Math.round(sec) + ' detik (batas ' + lim + ' detik)');
+    if (step > 0) {
+        var due = Math.floor(sec / step);
+        while (X && X.state === 'run' && A.strikes < due) {
+            A.strikes++;
+            X.lastV = 0;
+            violation('away', 'Masih di luar halaman ujian (' + Math.round(sec) + ' detik)');
+        }
+    }
+}
+function lockNow(label) {
+    for (var i = 0; X && X.state === 'run' && i < 60; i++) {
+        X.lastV = 0;
+        violation('away', label);
+    }
+}
+function showAwayCover() {
+    if (!X || $('#awaycover'))
+        return;
+    var lim = +CONFIG.AWAY_LOCK_SEC || 0, step = +CONFIG.AWAY_STRIKE_SEC || 0;
+    var el = document.createElement('div');
+    el.id = 'awaycover';
+    el.className = 'pointer-events-auto fixed inset-0 z-[94] flex items-center justify-center bg-slate-950 p-6 text-center';
+    el.innerHTML = "<div class=\"max-w-md\"><div class=\"mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-red-500/20 text-red-300 danger-glow\">".concat(ic('eye-off', 'w-8 h-8'), "</div>\n    <h2 class=\"text-2xl font-extrabold text-white\">Soal disembunyikan</h2>\n    <p class=\"mt-2 text-sm text-slate-300\">Anda meninggalkan halaman ujian. Kembali ke halaman ini sekarang.").concat(step ? ' Setiap ' + step + ' detik di luar halaman = +1 pelanggaran.' : '').concat(lim ? ' Lebih dari ' + lim + ' detik, ujian terkunci otomatis.' : '', "</p>\n    <p id=\"awaysec\" class=\"mt-4 font-mono text-xl font-bold text-red-300\"></p></div>");
+    $('#layer').appendChild(el);
+    icons();
+}
 function attachGuards() {
     var on = function (t, ev, fn, o) { t.addEventListener(ev, fn, o); X.off.push(function () { return t.removeEventListener(ev, fn, o); }); };
-    on(document, 'visibilitychange', function () { if (document.hidden)
-        violation('tab', 'Berpindah tab / meminimalkan jendela');
-    else if (CONFIG.KEEP_AWAKE && X && X.state === 'run')
-        keepAwake(true); });
-    on(window, 'blur', function () { return setTimeout(function () {
-        var a = document.activeElement;
-        if (a && a.tagName === 'IFRAME')
-            return;
-        violation('blur', 'Jendela kehilangan fokus');
-    }, 150); });
+    X.awayArm = Date.now() + 1200;
+    on(document, 'visibilitychange', function () {
+        if (document.hidden)
+            awayBegin('tab', 'Berpindah tab / meminimalkan jendela');
+        else {
+            if (CONFIG.KEEP_AWAKE && X && X.state === 'run')
+                keepAwake(true);
+            awayTick();
+        }
+    });
+    on(window, 'blur', function () { return setTimeout(function () { if (!document.hasFocus())
+        awayBegin('blur', 'Jendela kehilangan fokus (pindah aplikasi / jendela lain)'); }, 120); });
+    on(window, 'focus', function () { return setTimeout(awayTick, 80); });
+    on(window, 'pageshow', function () { return setTimeout(awayTick, 50); });
+    X.timers.push(setInterval(awayTick, 250));
     var fsch = function () {
         var _a;
         if (!X || X.noFS)
@@ -1213,20 +1318,6 @@ function attachGuards() {
     on(window, 'online', function () { setConn(true); heartbeat(); });
 }
 function attachAIGuards(on) {
-    var lost = false;
-    X.timers.push(setInterval(function () {
-        if (!X || X.state !== 'run') {
-            lost = false;
-            return;
-        }
-        var has = document.hasFocus();
-        if (!has && !lost) {
-            lost = true;
-            violation('focus', 'Fokus halaman hilang (panel, aplikasi, atau asisten lain aktif)');
-        }
-        if (has)
-            lost = false;
-    }, 500));
     var AI_RE = /gemini|bard|chatgpt|openai|copilot|perplexity|deepseek|claude|monica|sider|merlin|maxai|harpa|aitopia|ask-?ai|ai-?assist/i;
     var ours = function (n) { return n.closest && n.closest('#app,#layer,#toasts,.bg-scene'); };
     var scan = function (n) {
@@ -1267,6 +1358,8 @@ function layoutIssue() {
         var iw = window.innerWidth, ih = window.innerHeight, sw = screen.width, sh = screen.height;
         if (!iw || !ih || !sw || !sh)
             return '';
+        if (CONFIG.BLOCK_MULTI_SCREEN && screen.isExtended)
+            return 'Terdeteksi lebih dari satu layar (monitor kedua / proyektor)';
         var land = deviceLandscape(iw, ih), a = Math.min(sw, sh), b = Math.max(sw, sh);
         var SW = land ? b : a, SH = land ? a : b;
         var aspectRatio = (iw / ih) / (SW / SH);
@@ -1362,7 +1455,7 @@ function attachLayoutGuard(on) {
             if (active && ++good >= 2) {
                 active = false;
                 hideSplitBlock();
-                X.lastV = Date.now() + 1500;
+                X.lastV = Date.now();
             }
         }
     };
@@ -1379,10 +1472,10 @@ function attachLayoutGuard(on) {
     } });
     setTimeout(function () { quietUntil = 0; check(); }, 1200);
 }
-function cleanupExam() { keepAwake(false); if (!X)
+function cleanupExam() { var _a, _b; keepAwake(false); (_a = $('#awaycover')) === null || _a === void 0 ? void 0 : _a.remove(); (_b = $('#splitblock')) === null || _b === void 0 ? void 0 : _b.remove(); if (!X)
     return; X.off.forEach(function (f) { return f(); }); X.timers.forEach(clearInterval); X = null; }
 function showLockout(kind) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     if (!X)
         return;
     keepAwake(false);
@@ -1391,7 +1484,9 @@ function showLockout(kind) {
     (_b = $('#pause')) === null || _b === void 0 ? void 0 : _b.remove();
     (_c = $('#warn')) === null || _c === void 0 ? void 0 : _c.remove();
     (_d = $('#splitblock')) === null || _d === void 0 ? void 0 : _d.remove();
-    (_e = $('#lockout')) === null || _e === void 0 ? void 0 : _e.remove();
+    (_e = $('#awaycover')) === null || _e === void 0 ? void 0 : _e.remove();
+    X.away = null;
+    (_f = $('#lockout')) === null || _f === void 0 ? void 0 : _f.remove();
     X.link = '';
     if (kind === 'time') {
         X.timers.forEach(clearInterval);
