@@ -88,6 +88,20 @@
   .b-slate{background:rgba(148,163,184,.15);color:#CBD5E1} .b-indigo{background:rgba(79,70,229,.2);color:#A5B4FC}
   .noselect{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   ::-webkit-scrollbar{width:10px;height:10px} ::-webkit-scrollbar-thumb{background:#2B3A57;border-radius:8px}
+  :root{--q-bg:#0F1A33;--q-card:#16213A;--q-bd:rgba(148,163,184,.28);--q-tx:#E6EBF5;--q-mute:#94A3B8;--q-sel:rgba(79,70,229,.28)}
+  body.sky{--q-bg:#EAF4FD;--q-card:#FFFFFF;--q-bd:rgba(59,130,246,.3);--q-tx:#10304F;--q-mute:#506C88;--q-sel:rgba(79,70,229,.12)}
+  .qcard{background:var(--q-card);border:1px solid var(--q-bd);color:var(--q-tx);border-radius:1.1rem}
+  .qtext{white-space:pre-wrap;font-size:1.05rem;line-height:1.7;font-weight:600}
+  .qopt{display:flex;gap:.8rem;align-items:flex-start;width:100%;text-align:left;padding:.85rem 1rem;border:1px solid var(--q-bd);border-radius:.9rem;background:transparent;color:var(--q-tx);cursor:pointer;transition:border-color .15s,background .15s,transform .1s}
+  .qopt:hover{border-color:#6366F1} .qopt:active{transform:scale(.995)}
+  .qopt.sel{border-color:#4F46E5;background:var(--q-sel);box-shadow:0 0 0 2px rgba(79,70,229,.35)}
+  .qopt .lt{flex:none;width:2rem;height:2rem;border-radius:50%;display:grid;place-items:center;font-weight:800;border:1px solid var(--q-bd)}
+  .qopt.sel .lt{background:#4F46E5;border-color:#4F46E5;color:#fff}
+  .qotext{white-space:pre-wrap;line-height:1.55;padding-top:.2rem}
+  .qnum{width:100%;aspect-ratio:1;display:grid;place-items:center;border-radius:.6rem;border:1px solid var(--q-bd);font-weight:700;font-size:.85rem;background:transparent;color:var(--q-tx);cursor:pointer}
+  .qnum.ans{background:#10B981;border-color:#10B981;color:#052e22}
+  .qnum.flag{background:#F59E0B;border-color:#F59E0B;color:#3b2300}
+  .qnum.cur{outline:2px solid #4F46E5;outline-offset:2px}
   .dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%}
   @media (max-width:640px),(pointer:coarse){
     .glass{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -171,7 +185,7 @@
    KONFIGURASI
    ===================================================================== */
 const CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbxbynCMHgXRoJ1em_Kast8gwdB6dEbh0DudQIslqUFTwQe49WAGxiksivLJPS-mvnMq/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
+  API_URL: 'https://script.google.com/macros/s/AKfycbwO2KIVlKmLg0wqG_Myhza3uOcMBmopymfo1oAqVrsLhuMYd2T03ogJlH5iBW1GBBV_/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
   HEARTBEAT_MS: 45000,    // sinkron status ujian ke server (dijarangkan + diacak agar 500 siswa tidak serentak)
   LOCKED_POLL_MS: 15000,  // saat terkunci: cek apakah proktor membuka kunci
   MONITOR_MS: 10000,      // refresh monitoring admin
@@ -264,7 +278,7 @@ const S = { view: 'gate', token: null, user: null, role: null, schools: [], exam
 const timers = [];
 const clearTimers = () => { while (timers.length) clearInterval(timers.pop()); };
 
-const RETRY_OK = { getSchools: 3, loginSiswa: 3, loginAdmin: 3, getExams: 3, startExam: 4, heartbeat: 2, finishExam: 3, getMonitor: 1 };
+const RETRY_OK = { getSchools: 3, loginSiswa: 3, loginAdmin: 3, getExams: 3, startExam: 4, heartbeat: 2, finishExam: 3, saveAnswers: 2, getMonitor: 1 };
 let busyToastAt = 0;
 async function api(action, payload = {}) {
   if (!CONFIG.API_URL) return mockApi(action, payload);
@@ -293,7 +307,7 @@ async function api(action, payload = {}) {
   throw lastErr;
 }
 
-function saveAuth() { sessionStorage.setItem('cbt_auth', JSON.stringify({ token: S.token, user: S.user, role: S.role })); }
+function saveAuth() { sessionStorage.setItem('cbt_auth', JSON.stringify({ token: S.token, user: S.user, role: S.role, v: S.apiVersion })); }
 function logout(silent) {
   cleanupExam(); clearTimers(); sessionStorage.clear();
   S.token = S.user = S.role = null; document.body.classList.remove('in-exam');
@@ -405,7 +419,7 @@ function viewAdminLogin() {
     ev.preventDefault(); setErr(''); const btn = $('#go'); busy(btn, true);
     try {
       const r = await api('loginAdmin', { username: $('#user').value.trim(), password: $('#pass').value });
-      S.token = r.token; S.user = r.user; S.role = 'admin'; S.exams = r.exams; S.schools = r.schools || []; saveAuth(); go('admin');
+      S.token = r.token; S.user = r.user; S.role = 'admin'; S.exams = r.exams; S.schools = r.schools || []; S.apiVersion = r.version || 0; saveAuth(); go('admin');
     } catch (e) { setErr(e.message); busy(btn, false, 'Masuk'); }
   };
 }
@@ -421,7 +435,8 @@ const RULES = [
   'Jika pelanggaran mencapai batas, ujian terkunci otomatis dan hanya proktor yang dapat membukanya.',
   'Pelanggaran tersimpan di server. Memuat ulang halaman tidak mereset hitungan.',
   'Setelah selesai, tekan Kirim pada formulir, lalu tekan Selesai Ujian.',
-  `Formulir tidak dapat dikirim otomatis oleh sistem. Saat waktu habis Anda diberi ${CONFIG.SUBMIT_GRACE_SEC} detik untuk menekan Kirim, setelah itu layar terkunci. Tekan Kirim sebelum waktu habis.`
+  'Pada ujian pilihan ganda, jawaban tersimpan otomatis setiap kali Anda memilih dan terkirim otomatis saat waktu habis.',
+  `Formulir Google (jika dipakai) tidak dapat dikirim otomatis oleh sistem. Saat waktu habis Anda diberi ${CONFIG.SUBMIT_GRACE_SEC} detik untuk menekan Kirim, setelah itu layar terkunci. Tekan Kirim sebelum waktu habis.`
 ];
 
 async function viewSiswaDash() {
@@ -489,7 +504,7 @@ async function loadStudentExams(force = true) {
     const done = e.myStatus === 'Selesai', lock = e.myStatus === 'Terkunci', run = e.myStatus === 'Sedang Mengerjakan';
     return `<button data-ex="${esc(e.id)}" ${done ? 'disabled' : ''} class="glow w-full rounded-2xl border border-slate-700/70 bg-slate-900/50 p-4 text-left transition ${done ? 'opacity-50' : 'hover:bg-slate-800/60'} ${S.pick === e.id ? 'ring-2 ring-indigo-500' : ''}">
       <div class="flex items-center justify-between gap-3"><div class="font-semibold text-white">${esc(e.name)}</div>${done ? '<span class="badge b-slate">Selesai</span>' : lock ? '<span class="badge b-red">Terkunci</span>' : run ? '<span class="badge b-indigo">Dilanjutkan</span>' : '<span class="badge b-green">Aktif</span>'}</div>
-      <div class="mt-2 flex gap-4 text-xs text-slate-400"><span class="flex items-center gap-1">${ic('timer', 'w-3.5 h-3.5')} ${e.duration} menit</span><span class="flex items-center gap-1">${ic('shield-alert', 'w-3.5 h-3.5')} Maks. ${e.max} pelanggaran</span></div></button>`;
+      <div class="mt-2 flex gap-4 text-xs text-slate-400"><span class="flex items-center gap-1">${ic('timer', 'w-3.5 h-3.5')} ${e.duration} menit</span><span class="flex items-center gap-1">${ic('shield-alert', 'w-3.5 h-3.5')} Maks. ${e.max} pelanggaran</span>${e.mode === 'internal' ? `<span class="flex items-center gap-1">${ic('list-checks', 'w-3.5 h-3.5')} Pilihan ganda</span>` : ''}</div></button>`;
   }).join('');
   box.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { S.pick = b.dataset.ex; loadPickUI(); });
   icons(); syncStart();
@@ -525,12 +540,18 @@ async function beginExam(examId, resume = false) {
   sessionStorage.setItem('cbt_exam', examId);
   X = {
     exam: r.exam, sid: r.session.id, max: r.session.max, v: r.session.violations, state: 'run', link: r.exam.link || '',
+    mode: r.exam.mode || 'form', qs: r.exam.questions || [], answers: r.exam.answers || {}, dirty: {}, flags: {}, qi: 0,
     offset: r.session.serverNow - Date.now(), endsAt: r.session.endsAt, lastV: 0, pending: [], off: [], timers: [], resumed: resume, noFS
   };
   document.body.classList.add('in-exam'); clearTimers();
+  if (X.mode === 'internal') restoreLocal();
   renderExam();
   attachGuards();
   if (CONFIG.KEEP_AWAKE) keepAwake(true);
+  if (X.mode === 'internal') {            // kirim jawaban yang tersisa saat halaman ditutup/di-refresh
+    const ph = () => { if (X && X.mode === 'internal' && X.state === 'run' && Object.keys(X.dirty).length && CONFIG.API_URL) { try { navigator.sendBeacon(CONFIG.API_URL, new Blob([JSON.stringify({ action: 'saveAnswers', token: S.token, sessionId: X.sid, answers: X.dirty })], { type: 'text/plain;charset=utf-8' })); } catch (e) {} } };
+    window.addEventListener('pagehide', ph); X.off.push(() => window.removeEventListener('pagehide', ph));
+  }
   if (r.session.status === 'Terkunci') showLockout('cheat');
   else {
     if (!X.noFS && !inFS()) showPause();
@@ -553,8 +574,10 @@ function renderExam() {
       <button id="finish" class="btn btn-red px-4 py-2 text-sm">${ic('flag', 'w-4 h-4')} <span class="hidden sm:inline">Selesai Ujian</span><span class="sm:hidden">Selesai</span></button>
     </header>
     <div id="sb" class="hidden" role="alert" style="color:#fff;text-align:center;font-weight:700;padding:.6rem 1rem;font-size:.9rem"></div>
-    <main class="relative flex-1 bg-white">${X.link ? `<iframe id="frm" title="Formulir ujian" class="absolute inset-0 h-full w-full border-0" src="${esc(X.link)}" referrerpolicy="no-referrer" allow="fullscreen">Memuat…</iframe>` : ''}</main></div>`;
-  $('#finish').onclick = confirmFinish; icons(); tick();
+    ${X.mode === 'internal' ? internalMain() : `<main class="relative flex-1 bg-white">${X.link ? `<iframe id="frm" title="Formulir ujian" class="absolute inset-0 h-full w-full border-0" src="${esc(X.link)}" referrerpolicy="no-referrer" allow="fullscreen">Memuat…</iframe>` : ''}</main>`}</div>`;
+  $('#finish').onclick = confirmFinish; icons();
+  if (X.mode === 'internal') bindInternal();
+  tick();
 }
 
 function banner(text, tone) {
@@ -572,6 +595,7 @@ function tick() {
   const tv = $('#tv'); if (tv) tv.textContent = fmtTime(left);
   const t = $('#timer'); if (t) t.classList.toggle('blink-red', left < 300);
   if (left <= 0) {
+    if (X.mode === 'internal') return submitInternal('timeout');          // waktu habis: jawaban terkirim otomatis
     const grace = Math.max(0, +CONFIG.SUBMIT_GRACE_SEC || 0);
     const gl = (X.endsAt + grace * 1000 - (Date.now() + X.offset)) / 1000;     // dihitung dari jam server, reload tidak memperpanjang
     if (gl <= 0) return timeUp();
@@ -583,8 +607,8 @@ function tick() {
   (CONFIG.WARN_MINUTES || []).forEach(m => {
     if (left <= m * 60 && !X.warned[m]) {
       X.warned[m] = true; alertUser();
-      banner(`Sisa waktu ${m} menit. Periksa jawaban Anda, lalu tekan tombol KIRIM di bagian bawah formulir.`, m <= 1 ? 'red' : 'amber');
-      toast(`Sisa waktu ${m} menit. Segera tekan Kirim.`, 'err', 6000);
+      banner(X.mode === 'internal' ? `Sisa waktu ${m} menit. Jawaban tersimpan otomatis dan akan terkirim otomatis saat waktu habis.` : `Sisa waktu ${m} menit. Periksa jawaban Anda, lalu tekan tombol KIRIM di bagian bawah formulir.`, m <= 1 ? 'red' : 'amber');
+      toast(X.mode === 'internal' ? `Sisa waktu ${m} menit.` : `Sisa waktu ${m} menit. Segera tekan Kirim.`, 'err', 6000);
     }
   });
 }
@@ -601,13 +625,14 @@ function applySession(s) {
   if (!X || !s) return;
   X.v = s.violations; X.max = s.max; X.endsAt = s.endsAt; X.offset = s.serverNow - Date.now(); updBadge();
   if (s.status === 'Terkunci' && X.state === 'run') showLockout('cheat');
-  else if (s.status === 'Selesai' && X.state !== 'done') { s.note === 'Waktu habis' ? showLockout('time') : endExam(); }
+  else if (s.status === 'Selesai' && X.state !== 'done') { if (X.mode === 'internal') finishInternal(s.note === 'Waktu habis' ? 'timeout' : 'manual', s); else if (s.note === 'Waktu habis') showLockout('time'); else endExam(); }
   else if (s.status === 'Sedang Mengerjakan' && X.state === 'locked') resumeAfterUnlock();
 }
 async function heartbeat() {
   if (!X || X.state === 'done') return;
   try {
     await flushPending();
+    if (X.mode === 'internal') await saveNow();
     const r = await api('heartbeat', { sessionId: X.sid, wantLink: X.state === 'locked' });
     setConn(true);
     if (r.link) X.link = r.link;
@@ -620,7 +645,7 @@ async function flushPending() {
 
 /* ---- pelanggaran ---- */
 function violation(type, label) {
-  if (!X || X.state !== 'run' || X.grace) return;       // saat masa tenggang kirim, pelanggaran tidak dihitung
+  if (!X || X.state !== 'run' || X.grace || X.submitting) return;       // saat masa tenggang kirim, pelanggaran tidak dihitung
   const now = Date.now(); if (now - X.lastV < 1500) return; X.lastV = now;   // cegah hitung ganda (blur + visibilitychange)
   X.v++; updBadge();
   const n = X.v, lock = n >= X.max;
@@ -725,7 +750,7 @@ function cleanupExam() { keepAwake(false); if (!X) return; X.off.forEach(f => f(
 /* ---- lockout / selesai ---- */
 function showLockout(kind) {
   if (!X) return; keepAwake(false); X.state = kind === 'time' ? 'done' : 'locked';
-  $('#frm')?.remove(); $('#pause')?.remove(); $('#warn')?.remove(); $('#lockout')?.remove(); X.link = '';
+  $('#frm')?.remove(); $('#qroot')?.remove(); $('#pause')?.remove(); $('#warn')?.remove(); $('#lockout')?.remove(); X.link = '';
   if (kind === 'time') { X.timers.forEach(clearInterval); X.timers = []; api('finishExam', { sessionId: X.sid, reason: 'timeout' }).catch(() => {}); sessionStorage.removeItem('cbt_exam'); if (inFS()) exitFS().catch(() => {}); }
   const cheat = kind === 'cheat';
   const el = document.createElement('div'); el.id = 'lockout';
@@ -738,13 +763,142 @@ function showLockout(kind) {
   $('#layer').appendChild(el); icons(); $('#lockout-out').onclick = () => logout(true);
 }
 async function resumeAfterUnlock() {
-  try { const r = await api('heartbeat', { sessionId: X.sid, wantLink: true }); X.link = r.link || ''; } catch (e) { return; }
+  try {
+    const r = await api('heartbeat', { sessionId: X.sid, wantLink: true }); X.link = r.link || '';
+    if (r.questions) { X.qs = r.questions; for (const k in (r.answers || {})) if (!(k in X.dirty)) X.answers[k] = r.answers[k]; if (X.qi >= X.qs.length) X.qi = 0; }
+  } catch (e) { return; }
   $('#lockout')?.remove(); X.state = 'run'; X.lastV = Date.now() + 3000; renderExam(); if (CONFIG.KEEP_AWAKE) keepAwake(true);
   toast('Proktor membuka kunci ujian. Silakan lanjutkan.', 'ok', 5000);
   if (!inFS()) showPause();
 }
+/* =====================================================================
+   SOAL PILIHAN GANDA INTERNAL
+   ===================================================================== */
+function internalMain() {
+  const legend = `<div class="mt-4 space-y-1.5 text-[11px]" style="color:var(--q-mute)"><div><span class="dot" style="background:#10B981"></span> Sudah dijawab</div><div><span class="dot" style="background:#F59E0B"></span> Ragu-ragu</div><div><span class="dot" style="border:1px solid var(--q-bd)"></span> Belum dijawab</div></div>`;
+  return `<main id="qroot" class="relative flex min-h-0 flex-1" style="background:var(--q-bg)">
+    <aside class="hidden w-60 shrink-0 overflow-y-auto p-4 lg:block" style="border-right:1px solid var(--q-bd)"><div class="mb-2 text-xs font-bold" style="color:var(--q-mute)">DAFTAR SOAL</div><div id="qgrid" class="grid grid-cols-5 gap-2"></div>${legend}<div id="qprog" class="mt-4 text-xs font-semibold" style="color:var(--q-tx)"></div></aside>
+    <section class="flex min-w-0 flex-1 flex-col">
+      <div id="qbody" class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-8"></div>
+      <div class="flex items-center gap-2 p-2.5 sm:p-3" style="border-top:1px solid var(--q-bd);background:var(--q-card)">
+        <button id="qprev" class="btn btn-ghost px-3 py-2.5 text-sm sm:px-4">&#8249;<span class="hidden sm:inline"> Sebelumnya</span></button>
+        <button id="qflag" class="btn btn-ghost px-3 py-2.5 text-sm">Ragu-ragu</button>
+        <button id="qlist" class="btn btn-ghost px-3 py-2.5 text-sm lg:hidden">Daftar</button>
+        <div id="qsave" class="ml-auto text-[11px] sm:text-xs" style="color:var(--q-mute)"></div>
+        <button id="qnext" class="btn btn-primary px-3 py-2.5 text-sm sm:px-4"><span class="hidden sm:inline">Berikutnya </span>&#8250;</button>
+      </div></section>
+    <div id="qdrawer" class="absolute inset-0 z-20 hidden overflow-y-auto p-4" style="background:var(--q-bg)"><div class="mb-3 flex items-center justify-between"><div class="text-sm font-bold" style="color:var(--q-tx)">Daftar soal</div><button id="qclose" class="btn btn-ghost px-3 py-1.5 text-sm">Tutup</button></div><div id="qgrid2" class="grid grid-cols-6 gap-2 sm:grid-cols-8"></div>${legend}</div>
+  </main>`;
+}
+function bindInternal() {
+  $('#qprev').onclick = () => goQ(X.qi - 1);
+  $('#qnext').onclick = () => goQ(X.qi + 1);
+  $('#qflag').onclick = () => { const q = X.qs[X.qi]; X.flags[q.id] = !X.flags[q.id]; persistLocal(); drawQ(true); drawGrid(); };
+  $('#qlist').onclick = () => $('#qdrawer').classList.remove('hidden');
+  $('#qclose').onclick = () => $('#qdrawer').classList.add('hidden');
+  drawQ(); drawGrid(); setSaveState(Object.keys(X.dirty).length ? 'wait' : 'ok');
+}
+function goQ(i) { if (!X || i < 0 || i >= X.qs.length) return; X.qi = i; persistLocal(); drawQ(); drawGrid(); }
+function drawGrid() {
+  const html = X.qs.map((q, i) => `<button class="qnum ${X.answers[q.id] ? 'ans' : ''} ${X.flags[q.id] ? 'flag' : ''} ${i === X.qi ? 'cur' : ''}" data-i="${i}">${i + 1}</button>`).join('');
+  ['#qgrid', '#qgrid2'].forEach(sel => { const el = $(sel); if (!el) return; el.innerHTML = html; el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { goQ(+b.dataset.i); $('#qdrawer')?.classList.add('hidden'); }); });
+  const p = $('#qprog'); if (p) p.textContent = `Terjawab: ${X.qs.filter(q => X.answers[q.id]).length} / ${X.qs.length}`;
+}
+function drawQ(keepScroll) {
+  const body = $('#qbody'); if (!body) return;
+  const q = X.qs[X.qi], sel = X.answers[q.id], keep = body.scrollTop;
+  body.innerHTML = `<div class="qcard mx-auto max-w-3xl p-4 sm:p-8">
+    <div class="mb-3 flex items-center justify-between text-xs font-bold" style="color:var(--q-mute)"><span>SOAL ${X.qi + 1} DARI ${X.qs.length}</span>${X.flags[q.id] ? '<span style="color:#F59E0B">Ditandai ragu-ragu</span>' : ''}</div>
+    <div class="qtext">${esc(q.text)}</div>
+    ${q.img ? `<img src="${esc(q.img)}" alt="Gambar soal" class="mx-auto mt-4 max-h-72 max-w-full rounded-lg" referrerpolicy="no-referrer" draggable="false">` : ''}
+    <div class="mt-5 space-y-2.5">${q.opts.map((o, j) => `<button class="qopt ${sel === o.k ? 'sel' : ''}" data-k="${esc(o.k)}"><span class="lt">${'ABCDE'[j]}</span><span class="qotext">${esc(o.t)}</span></button>`).join('')}</div>
+    ${sel ? '<div class="mt-4 text-right"><button id="qclear" class="text-xs underline" style="color:var(--q-mute)">Kosongkan jawaban</button></div>' : ''}</div>`;
+  body.querySelectorAll('.qopt').forEach(b => b.onclick = () => selectAns(b.dataset.k));
+  const c = $('#qclear'); if (c) c.onclick = () => selectAns(null);
+  body.scrollTop = keepScroll ? keep : 0;
+  $('#qprev').disabled = X.qi === 0; $('#qnext').disabled = X.qi === X.qs.length - 1;
+  $('#qflag').textContent = X.flags[q.id] ? 'Hapus tanda' : 'Ragu-ragu';
+}
+function selectAns(k) {
+  if (!X || X.state !== 'run' || X.submitting) return;
+  const q = X.qs[X.qi];
+  if (k === null) delete X.answers[q.id]; else X.answers[q.id] = k;
+  X.dirty[q.id] = k;
+  persistLocal(); drawQ(true); drawGrid(); scheduleSave();
+}
+function persistLocal() { try { sessionStorage.setItem('cbt_ans_' + X.sid, JSON.stringify({ a: X.answers, f: X.flags, i: X.qi })); } catch (e) {} }
+function restoreLocal() {
+  try {
+    const d = JSON.parse(sessionStorage.getItem('cbt_ans_' + X.sid) || 'null'); if (!d) return;
+    for (const k in d.a) if (X.answers[k] !== d.a[k]) { X.answers[k] = d.a[k]; X.dirty[k] = d.a[k]; }      // jawaban lokal yang belum sempat terkirim
+    X.flags = d.f || {}; X.qi = Math.min(d.i || 0, Math.max(0, X.qs.length - 1));
+  } catch (e) {}
+}
+function setSaveState(st) {
+  const el = $('#qsave'); if (!el) return;
+  const m = { ok: ['Jawaban tersimpan', 'var(--q-mute)'], wait: ['Menyimpan…', 'var(--q-mute)'], saving: ['Menyimpan…', 'var(--q-mute)'], err: ['Gagal menyimpan, mencoba lagi…', '#EF4444'] }[st];
+  el.textContent = (st === 'ok' ? '\u2713 ' : '') + m[0]; el.style.color = m[1];
+}
+function scheduleSave() { clearTimeout(X.st); setSaveState('wait'); X.st = setTimeout(saveNow, 700); }
+async function saveNow() {
+  if (!X || X.mode !== 'internal' || X.saving || X.submitting) return;
+  const batch = { ...X.dirty }; if (!Object.keys(batch).length) return;
+  X.dirty = {}; X.saving = true; setSaveState('saving');
+  try {
+    const r = await api('saveAnswers', { sessionId: X.sid, answers: batch });
+    X.saving = false; setConn(true);
+    if (Object.keys(X.dirty).length) scheduleSave(); else setSaveState('ok');
+    applySession(r.session);
+  } catch (e) {
+    if (!X) return; X.saving = false; setConn(false);
+    for (const k in batch) if (!(k in X.dirty)) X.dirty[k] = batch[k];
+    setSaveState('err'); clearTimeout(X.st); X.st = setTimeout(saveNow, 5000);
+  }
+}
+function overlay(id, html, cls = 'bg-slate-950') {
+  $('#' + id)?.remove();
+  const el = document.createElement('div'); el.id = id;
+  el.className = 'pointer-events-auto fixed inset-0 z-[99] flex items-center justify-center p-6 text-center ' + cls;
+  el.innerHTML = html; $('#layer').appendChild(el); icons(); return el;
+}
+async function submitInternal(reason) {
+  if (!X || X.state !== 'run' || X.submitting) return;
+  X.submitting = true; clearTimeout(X.st); $('#warn')?.remove(); $('#pause')?.remove(); $('#qdrawer')?.classList.add('hidden');
+  overlay('sending', `<div class="enter max-w-sm"><div class="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full bg-indigo-500/20 text-indigo-300">${ic('send', 'w-8 h-8')}</div><h2 class="text-2xl font-extrabold text-white">${reason === 'timeout' ? 'Waktu habis' : 'Mengirim jawaban'}</h2><p class="mt-2 text-sm text-slate-300">${reason === 'timeout' ? 'Jawaban Anda sedang dikirim otomatis…' : 'Mohon tunggu sebentar…'}</p></div>`);
+  for (let i = 0; i < 6; i++) {
+    try {
+      const r = await api('finishExam', { sessionId: X.sid, answers: X.answers, reason });
+      if (!X) return; setConn(true);
+      return finishInternal(reason, r.session);
+    } catch (e) { if (!X) return; await sleep(1500 * (i + 1) + Math.random() * 800); }
+  }
+  X.submitting = false;
+  overlay('sending', `<div class="enter max-w-sm"><div class="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full bg-amber-500/15 text-amber-300">${ic('wifi-off', 'w-8 h-8')}</div><h2 class="text-xl font-extrabold text-white">Koneksi bermasalah</h2><p class="mt-2 text-sm text-slate-300">Jawaban Anda aman: tersimpan di perangkat dan server. Tekan tombol di bawah untuk mencoba mengirim lagi. Jika waktu sudah habis, sistem akan mengirim otomatis dari data yang tersimpan.</p><button id="resend" class="btn btn-primary mt-6">${ic('send', 'w-4 h-4')} Coba kirim lagi</button></div>`);
+  $('#resend').onclick = () => submitInternal(reason);
+}
+function finishInternal(reason, sess) {
+  if (!X || X.state === 'done') return;
+  X.state = 'done'; X.timers.forEach(clearInterval); X.timers = []; keepAwake(false);
+  sessionStorage.removeItem('cbt_exam'); sessionStorage.removeItem('cbt_ans_' + X.sid);
+  if (inFS()) exitFS().catch(() => {});
+  $('#qroot')?.remove(); $('#pause')?.remove(); $('#warn')?.remove(); $('#sending')?.remove(); $('#lockout')?.remove();
+  const r = sess && sess.result, t = reason === 'timeout';
+  overlay('lockout', `<div class="enter max-w-md"><div class="mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full ${t ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}">${ic(t ? 'hourglass' : 'check-circle-2', 'w-12 h-12')}</div>
+    <h1 class="text-3xl font-extrabold text-white">${t ? 'WAKTU HABIS' : 'Ujian selesai'}</h1>
+    <p class="mt-3 text-slate-300">${t ? 'Jawaban Anda telah dikirim otomatis.' : 'Jawaban Anda telah terkirim.'} Terima kasih, ${esc(S.user.nama)}.</p>
+    ${r ? `<div class="mt-6 rounded-2xl border border-slate-600/60 bg-slate-900/60 p-5"><div class="text-xs font-bold text-slate-400">NILAI ANDA</div><div class="mt-1 text-5xl font-extrabold text-white">${esc(r.nilai)}</div><div class="mt-3 flex justify-center gap-5 text-sm"><span class="text-emerald-300">Benar ${r.benar}</span><span class="text-red-300">Salah ${r.salah}</span><span class="text-slate-400">Kosong ${r.kosong}</span></div></div>` : '<p class="mt-3 text-sm text-slate-400">Nilai akan diumumkan oleh guru.</p>'}
+    <button id="lockout-out" class="btn btn-green mt-8">${ic('log-out', 'w-4 h-4')} Keluar</button></div>`);
+  $('#lockout-out').onclick = () => logout(true);
+}
+
 function confirmFinish() {
   if (!X || X.state !== 'run') return;
+  if (X.mode === 'internal') {
+    const total = X.qs.length, done = X.qs.filter(q => X.answers[q.id]).length, flag = X.qs.filter(q => X.flags[q.id]).length;
+    return modal({ title: 'Kirim jawaban dan akhiri ujian?', icon: 'flag', tone: done < total ? 'red' : 'green',
+      body: `Anda menjawab <b>${done}</b> dari <b>${total}</b> soal.${total - done ? ` <b>${total - done}</b> soal belum dijawab.` : ''}${flag ? ` ${flag} soal masih ditandai ragu-ragu.` : ''}<br>Setelah dikirim, Anda tidak dapat mengubah jawaban.`,
+      actions: [{ label: 'Kembali ke soal', cls: 'btn-ghost' }, { label: 'Ya, kirim jawaban', cls: 'btn-green', fn: () => submitInternal('manual') }] });
+  }
   modal({ title: 'Akhiri ujian?', icon: 'flag', tone: 'red', body: 'Pastikan Anda sudah menekan tombol <b>Kirim</b> pada formulir. Setelah diakhiri, Anda tidak dapat masuk kembali.',
     actions: [{ label: 'Kembali ke soal', cls: 'btn-ghost' }, { label: 'Ya, akhiri ujian', cls: 'btn-red', fn: async () => { try { await api('finishExam', { sessionId: X.sid }); } catch (e) { toast(e.message, 'err'); return; } endExam(); } }] });
 }
@@ -764,6 +918,11 @@ function timeUp() { showLockout('time'); }
 /* =====================================================================
    E. DASHBOARD ADMIN
    ===================================================================== */
+const NEED_API = 3;
+const backendOld = () => CONFIG.API_URL && (S.apiVersion || 0) < NEED_API;
+function outdatedBanner() {
+  return backendOld() ? `<div class="mb-6 flex items-start gap-3 rounded-2xl border border-red-500/50 bg-red-500/10 p-4 text-sm text-red-100">${ic('triangle-alert', 'w-5 h-5 shrink-0 mt-0.5')}<div><b>Backend (Apps Script) belum diperbarui.</b> Fitur soal pilihan ganda, kirim otomatis, dan buka kunci lengkap tidak akan berfungsi.<ol class="mt-1 list-decimal space-y-0.5 pl-5"><li>Tempel isi <code>Code.gs</code> terbaru ke editor Apps Script, simpan (Ctrl+S).</li><li>Jalankan fungsi <b>setup</b> satu kali.</li><li>Buka <b>Deploy → Manage deployments → ikon pensil → Version: New version → Deploy</b>.</li><li>Keluar lalu login admin lagi.</li></ol></div></div>` : '';
+}
 const A = { tab: 'exam', edit: null, filter: '', sessions: [], logs: [] };
 
 function viewAdmin() {
@@ -772,23 +931,26 @@ function viewAdmin() {
   app.innerHTML = `<div class="mx-auto min-h-screen max-w-6xl px-5 py-6">
     <header class="mb-6 flex flex-wrap items-center justify-between gap-3">${brand('Admin')}
       <div class="flex items-center gap-3"><div class="text-right text-xs"><div class="font-bold text-white">${esc(u.nama)}</div><div class="text-slate-400">${esc(u.school)}</div></div><button id="out" class="btn btn-ghost text-sm">${ic('log-out', 'w-4 h-4')} Keluar</button></div></header>
-    <nav class="mb-6 flex gap-2 overflow-x-auto">${[['exam', 'settings-2', 'Pengaturan ujian'], ['monitor', 'activity', 'Monitoring real-time'], ['log', 'scroll-text', 'Log pelanggaran']].map(t => `<button data-tab="${t[0]}" class="btn ${A.tab === t[0] ? 'btn-primary' : 'btn-ghost'} whitespace-nowrap text-sm">${ic(t[1], 'w-4 h-4')} ${t[2]}</button>`).join('')}</nav>
+    ${outdatedBanner()}
+    <nav class="mb-6 flex gap-2 overflow-x-auto">${[['exam', 'settings-2', 'Pengaturan ujian'], ['soal', 'list-checks', 'Soal & Nilai'], ['monitor', 'activity', 'Monitoring real-time'], ['log', 'scroll-text', 'Log pelanggaran']].map(t => `<button data-tab="${t[0]}" class="btn ${A.tab === t[0] ? 'btn-primary' : 'btn-ghost'} whitespace-nowrap text-sm">${ic(t[1], 'w-4 h-4')} ${t[2]}</button>`).join('')}</nav>
     <div id="panel" class="enter"></div></div>`;
   $('#out').onclick = () => logout();
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { A.tab = b.dataset.tab; viewAdmin(); icons(); });
-  ({ exam: panelExam, monitor: panelMonitor, log: panelLog })[A.tab]();
+  ({ exam: panelExam, soal: panelSoal, monitor: panelMonitor, log: panelLog })[A.tab]();
 }
 
 /* ---- Pengaturan ujian ---- */
 function panelExam() {
-  const u = S.user, e = A.edit || { id: '', school: u.wildcard ? '' : u.school, name: '', link: '', max: 3, duration: 90, status: 'Aktif' };
+  const u = S.user, e = A.edit || { id: '', school: u.wildcard ? '' : u.school, name: '', link: '', max: 3, duration: 90, status: 'Aktif', mode: 'internal', acakSoal: false, acakPilihan: false, showScore: false };
   $('#panel').innerHTML = `<div class="grid gap-6 lg:grid-cols-5">
     <form id="f" class="glass glow rounded-3xl p-6 lg:col-span-2"><h3 class="mb-4 flex items-center gap-2 font-bold text-white">${ic(e.id ? 'pencil' : 'plus-circle', 'w-5 h-5 text-indigo-300')} ${e.id ? 'Ubah ujian' : 'Ujian baru'}</h3>
       <div id="err" class="mb-3 hidden items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"></div>
       <div class="space-y-3.5">
         <div><label class="lbl">Nama sekolah</label><input id="e_school" list="sch" class="input" value="${esc(e.school)}" ${u.wildcard ? '' : 'readonly'}><datalist id="sch">${S.schools.map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>
         <div><label class="lbl">Nama ujian</label><input id="e_name" class="input" placeholder="PAS Informatika Kelas 12" value="${esc(e.name)}"></div>
-        <div><label class="lbl">Link Google Form (URL atau kode iframe)</label><textarea id="e_link" rows="2" class="input" placeholder="https://docs.google.com/forms/d/e/…/viewform">${esc(e.link)}</textarea></div>
+        <div><label class="lbl">Jenis ujian</label><select id="e_mode" class="input"><option value="internal" ${e.mode !== 'form' ? 'selected' : ''}>Soal pilihan ganda (internal, terkirim otomatis)</option><option value="form" ${e.mode === 'form' ? 'selected' : ''}>Google Form (siswa menekan Kirim sendiri)</option></select></div>
+        <div id="boxlink"><label class="lbl">Link Google Form (URL atau kode iframe)</label><textarea id="e_link" rows="2" class="input" placeholder="https://docs.google.com/forms/d/e/…/viewform">${e.link && e.link !== 'INTERNAL' ? esc(e.link) : ''}</textarea></div>
+        <div id="boxint" class="space-y-2 text-sm text-slate-300"><label class="flex cursor-pointer items-center gap-2"><input id="e_as" type="checkbox" class="h-4 w-4 accent-indigo-500" ${e.acakSoal ? 'checked' : ''}> Acak urutan soal tiap siswa</label><label class="flex cursor-pointer items-center gap-2"><input id="e_ap" type="checkbox" class="h-4 w-4 accent-indigo-500" ${e.acakPilihan ? 'checked' : ''}> Acak urutan pilihan jawaban</label><label class="flex cursor-pointer items-center gap-2"><input id="e_sn" type="checkbox" class="h-4 w-4 accent-indigo-500" ${e.showScore ? 'checked' : ''}> Tampilkan nilai ke siswa setelah selesai</label></div>
         <div class="grid grid-cols-2 gap-3"><div><label class="lbl">Batas pelanggaran</label><input id="e_max" type="number" min="1" max="50" class="input" value="${e.max}"></div><div><label class="lbl">Durasi (menit)</label><input id="e_dur" type="number" min="1" max="600" class="input" value="${e.duration}"></div></div>
         <div><label class="lbl">Status</label><select id="e_status" class="input"><option ${e.status === 'Aktif' ? 'selected' : ''}>Aktif</option><option ${e.status === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option></select></div>
       </div>
@@ -796,19 +958,21 @@ function panelExam() {
       <p class="mt-3 text-xs text-slate-500">Perubahan langsung ditulis ke sheet “Pengaturan Ujian”. Pastikan Google Form tidak mewajibkan login dan tidak membatasi satu respons.</p></form>
     <section class="glass rounded-3xl p-6 lg:col-span-3"><div class="mb-4 flex items-center justify-between"><h3 class="font-bold text-white">Daftar ujian</h3><button id="rl" class="btn btn-ghost px-3 py-1.5 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')} Muat ulang</button></div>
       <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Sekolah</th><th>Ujian</th><th>Batas</th><th>Durasi</th><th>Status</th><th></th></tr></thead><tbody id="exrows"></tbody></table></div></section></div>`;
+  const syncMode = () => { const i = $('#e_mode').value === 'internal'; $('#boxlink').classList.toggle('hidden', i); $('#boxint').classList.toggle('hidden', !i); };
+  $('#e_mode').onchange = syncMode; syncMode();
   drawExamRows(); icons();
   $('#cancel') && ($('#cancel').onclick = () => { A.edit = null; panelExam(); icons(); });
   $('#rl').onclick = async () => { try { S.exams = (await api('getExams')).exams; drawExamRows(); icons(); toast('Data dimuat ulang dari Google Sheets.', 'ok'); } catch (e) { toast(e.message, 'err'); } };
   $('#f').onsubmit = async ev => {
     ev.preventDefault(); setErr(''); const b = $('#save'); b.disabled = true;
-    const exam = { id: e.id, school: $('#e_school').value.trim(), name: $('#e_name').value.trim(), link: $('#e_link').value.trim(), max: $('#e_max').value, duration: $('#e_dur').value, status: $('#e_status').value };
+    const exam = { id: e.id, school: $('#e_school').value.trim(), name: $('#e_name').value.trim(), link: $('#e_link').value.trim(), mode: $('#e_mode').value, acakSoal: $('#e_as').checked, acakPilihan: $('#e_ap').checked, showScore: $('#e_sn').checked, max: $('#e_max').value, duration: $('#e_dur').value, status: $('#e_status').value };
     try { const r = await api('saveExam', { exam }); S.exams = r.exams; A.edit = null; toast('Tersimpan & tersinkron ke Google Sheets.', 'ok'); panelExam(); icons(); }
-    catch (er) { setErr(er.message); b.disabled = false; }
+    catch (er) { setErr(backendOld() && exam.mode === 'internal' && /Google Form/i.test(er.message) ? 'Backend Apps Script masih versi lama sehingga belum mengenal soal pilihan ganda. Perbarui Code.gs lalu deploy New version (lihat petunjuk merah di atas).' : er.message); b.disabled = false; }
   };
 }
 function drawExamRows() {
   const tb = $('#exrows'); if (!tb) return;
-  tb.innerHTML = S.exams.length ? S.exams.map(e => `<tr><td>${esc(e.school)}</td><td><div class="font-semibold text-white">${esc(e.name)}</div><div class="text-xs text-slate-500">${esc(e.id)}</div></td><td>${e.max}×</td><td>${e.duration}′</td>
+  tb.innerHTML = S.exams.length ? S.exams.map(e => `<tr><td>${esc(e.school)}</td><td><div class="font-semibold text-white">${esc(e.name)} <span class="badge ${e.mode === 'internal' ? 'b-indigo' : 'b-slate'} ml-1">${e.mode === 'internal' ? 'Pilihan ganda' : 'Google Form'}</span></div><div class="text-xs text-slate-500">${esc(e.id)}</div></td><td>${e.max}×</td><td>${e.duration}′</td>
     <td><span class="badge ${e.status === 'Aktif' ? 'b-green' : 'b-slate'}">${e.status}</span></td>
     <td class="whitespace-nowrap text-right"><button data-edit="${esc(e.id)}" class="btn btn-ghost px-2.5 py-1.5 text-xs">${ic('pencil', 'w-3.5 h-3.5')}</button> <button data-del="${esc(e.id)}" class="btn btn-ghost px-2.5 py-1.5 text-xs text-red-300">${ic('trash-2', 'w-3.5 h-3.5')}</button></td></tr>`).join('')
     : `<tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada ujian. Buat ujian pertama di formulir sebelah kiri.</td></tr>`;
@@ -848,7 +1012,7 @@ function drawMonitor() {
     const b = s.status === 'Terkunci' ? 'b-red' : s.status === 'Selesai' ? 'b-green' : 'b-indigo';
     return `<tr><td><div class="flex items-center gap-2"><span class="dot" style="background:${s.online ? '#10B981' : '#64748B'}"></span><div><div class="font-semibold text-white">${esc(s.nama)}</div><div class="text-xs text-slate-500">${esc(s.nomor)}${s.school ? ' · ' + esc(s.school) : ''}</div></div></div></td>
       <td>${esc(s.kelas)}</td><td class="max-w-[12rem] truncate">${esc(s.examName)}</td><td><span class="badge ${s.violations ? 'b-red' : 'b-slate'}">${s.violations}</span></td>
-      <td><span class="badge ${b}">${esc(s.status)}</span>${s.note ? `<div class="mt-0.5 max-w-[14rem] truncate text-[11px] text-slate-500" title="${esc(s.note)}">${esc(s.note)}</div>` : ''}</td><td class="text-slate-400">${fmtClock(s.last)}</td><td class="whitespace-nowrap tabular-nums ${s.end - A.serverNow <= 0 ? 'text-red-300' : 'text-slate-300'}">${remain(s)}</td>
+      <td><span class="badge ${b}">${esc(s.status)}</span>${s.mode === 'internal' ? `<div class="mt-0.5 text-[11px] text-slate-500">Terjawab ${s.answered ?? 0}/${s.total}${s.nilai != null ? ' · Nilai ' + s.nilai : ''}</div>` : ''}${s.note ? `<div class="mt-0.5 max-w-[14rem] truncate text-[11px] text-slate-500" title="${esc(s.note)}">${esc(s.note)}</div>` : ''}</td><td class="text-slate-400">${fmtClock(s.last)}</td><td class="whitespace-nowrap tabular-nums ${s.end - A.serverNow <= 0 ? 'text-red-300' : 'text-slate-300'}">${remain(s)}</td>
       <td class="whitespace-nowrap text-right">${s.status !== 'Sedang Mengerjakan' ? `<button data-op="unlock" data-id="${s.id}" class="btn ${s.status === 'Terkunci' ? 'btn-green' : 'btn-ghost'} px-2.5 py-1.5 text-xs">${s.status === 'Terkunci' ? 'Buka kunci' : 'Buka lagi'}</button>` : ''}
         ${s.status === 'Sedang Mengerjakan' ? `<button data-op="lock" data-id="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs text-red-300">Kunci</button><button data-op="finish" data-id="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs">Selesai</button>` : ''}
         <button data-log="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs" title="Lihat log">Log</button></td></tr>`;
@@ -861,6 +1025,48 @@ function drawMonitor() {
   });
   tb.querySelectorAll('[data-log]').forEach(b => b.onclick = () => { A.tab = 'log'; A.logSid = b.dataset.log; viewAdmin(); icons(); });
   icons();
+}
+
+/* ---- Soal & Nilai ---- */
+function csvCell(v) { return '"' + String(v ?? '').replace(/"/g, '""') + '"'; }
+function downloadCSV(name, rows) {
+  const blob = new Blob(['\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function panelSoal() {
+  const ints = S.exams.filter(e => e.mode === 'internal');
+  if (!A.sx || !ints.find(e => e.id === A.sx)) A.sx = ints[0] && ints[0].id;
+  $('#panel').innerHTML = `<section class="glass rounded-3xl p-6"><div class="mb-4 flex flex-wrap items-center gap-2">
+      <h3 class="mr-auto font-bold text-white">Soal & hasil ujian pilihan ganda</h3>
+      <select id="sx" class="input !w-auto !py-2 text-sm">${ints.map(e => `<option value="${esc(e.id)}" ${A.sx === e.id ? 'selected' : ''}>${esc(e.name)} — ${esc(e.school)}</option>`).join('') || '<option value="">(belum ada ujian pilihan ganda)</option>'}</select>
+      <button id="sref" class="btn btn-ghost px-3 py-2 text-sm">${ic('refresh-cw', 'w-4 h-4')} Muat ulang bank soal</button>
+      <button id="scsv" class="btn btn-green px-3 py-2 text-sm">${ic('download', 'w-4 h-4')} Unduh nilai (CSV)</button></div>
+    <div class="mb-5 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-4 text-sm text-slate-300">Isi soal di sheet <b>Bank Soal</b> pada Google Sheets dengan kolom: <b>ID Ujian | No | Soal | Pilihan A | Pilihan B | Pilihan C | Pilihan D | Pilihan E | Kunci Jawaban | Bobot | Gambar (URL)</b>. Kolom ID Ujian diisi dengan ID ujian (lihat tabel di tab Pengaturan ujian). Bobot dan Gambar boleh kosong. Setelah mengubah soal, tekan <b>Muat ulang bank soal</b>. <b>Jangan mengubah soal saat ujian berlangsung.</b></div>
+    <div id="sinfo" class="mb-4 text-sm text-slate-300">Memuat…</div>
+    <h4 class="mb-2 font-bold text-white">Hasil siswa</h4><div id="sstat" class="mb-3 flex flex-wrap gap-2 text-xs"></div>
+    <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Nama</th><th>Kelas</th><th>Benar</th><th>Salah</th><th>Kosong</th><th>Nilai</th><th>Selesai</th><th>Cara kirim</th></tr></thead><tbody id="sres"></tbody></table></div>
+    <details class="mt-6"><summary class="cursor-pointer text-sm font-bold text-white">Pratinjau bank soal (dengan kunci)</summary><div id="sbank" class="mt-3 space-y-3 text-sm"></div></details></section>`;
+  icons();
+  $('#sx').onchange = e => { A.sx = e.target.value; loadSoal(false); };
+  $('#sref').onclick = () => loadSoal(true);
+  $('#scsv').onclick = () => {
+    const ex = S.exams.find(e => e.id === A.sx); if (!ex || !A.results || !A.results.length) return toast('Belum ada hasil untuk diunduh.', 'err');
+    downloadCSV('nilai-' + ex.name.replace(/[^a-z0-9]+/gi, '-') + '.csv', [['Nama', 'Nomor Peserta', 'Kelas', 'Sekolah', 'Benar', 'Salah', 'Kosong', 'Nilai', 'Waktu Selesai', 'Cara Kirim']].concat(A.results.map(r => [r.nama, r.nomor, r.kelas, r.school, r.benar, r.salah, r.kosong, r.nilai, r.waktu, r.cara])));
+  };
+  if (A.sx) loadSoal(false); else $('#sinfo').textContent = 'Buat ujian dengan jenis "Soal pilihan ganda" di tab Pengaturan ujian terlebih dahulu.';
+}
+async function loadSoal(refresh) {
+  const info = $('#sinfo'); if (!info || !A.sx) return;
+  info.textContent = 'Memuat…';
+  try {
+    const [b, r] = await Promise.all([api('getBank', { examId: A.sx, refresh: !!refresh }), api('getResults', { examId: A.sx })]);
+    if (!$('#sinfo')) return;
+    info.innerHTML = `<span class="badge b-indigo">${b.count} soal</span> ${b.issues.length ? '' : '<span class="badge b-green">Bank soal valid</span>'}${b.issues.map(i => `<div class="mt-1 text-red-300">⚠ ${esc(i)}</div>`).join('')}${b.count === 0 ? '<div class="mt-1 text-amber-200">Bank soal kosong. Isi sheet Bank Soal lalu tekan Muat ulang.</div>' : ''}`;
+    $('#sbank').innerHTML = b.questions.slice(0, 60).map(q => `<div class="rounded-xl border border-slate-700/60 p-3"><div class="font-semibold text-white">${q.n}. ${esc(q.text)}</div><div class="mt-1 grid gap-0.5 text-slate-300 sm:grid-cols-2">${q.opts.map(o => `<div class="${o.k === q.key ? 'font-bold text-emerald-300' : ''}">${o.k}. ${esc(o.t)}</div>`).join('')}</div><div class="mt-1 text-xs text-slate-500">Kunci: ${esc(q.key || '-')} · Bobot ${q.w}</div></div>`).join('') + (b.questions.length > 60 ? `<div class="text-xs text-slate-500">…dan ${b.questions.length - 60} soal lainnya.</div>` : '');
+    A.results = r.results; const L = r.results, nil = L.map(x => x.nilai);
+    $('#sstat').innerHTML = L.length ? [['Peserta selesai', L.length], ['Rata-rata', (nil.reduce((a, c) => a + c, 0) / L.length).toFixed(1)], ['Tertinggi', Math.max(...nil)], ['Terendah', Math.min(...nil)]].map(x => `<span class="badge b-slate">${x[0]}: <b>${x[1]}</b></span>`).join('') : '';
+    $('#sres').innerHTML = L.length ? L.map(x => `<tr><td class="font-semibold text-white">${esc(x.nama)}<div class="text-xs font-normal text-slate-500">${esc(x.nomor)}</div></td><td>${esc(x.kelas)}</td><td>${x.benar}</td><td>${x.salah}</td><td>${x.kosong}</td><td><span class="badge ${x.nilai >= 75 ? 'b-green' : x.nilai >= 50 ? 'b-indigo' : 'b-red'}">${x.nilai}</span></td><td class="text-slate-400">${esc(x.waktu)}</td><td class="text-slate-400">${esc(x.cara)}</td></tr>`).join('') : '<tr><td colspan="8" class="py-8 text-center text-slate-500">Belum ada siswa yang selesai.</td></tr>';
+  } catch (e) { info.innerHTML = `<span class="text-red-300">${esc(e.message)}</span>`; }
 }
 
 function remain(s) {
@@ -936,7 +1142,7 @@ async function mockApi(a, p) {
       if (s.status === 'Sedang Mengerjakan') { s.violations++; db.logs.push({ time: now, sessionId: s.id, nomor: s.nomor, nama: s.nama, type: p.type, detail: p.detail, n: s.violations }); if (s.violations >= e.max) { s.status = 'Terkunci'; s.note = 'Terkunci otomatis: melebihi batas pelanggaran'; } }
       out = { session: st(s) }; break; }
     case 'finishExam': { const s = sess(p.sessionId); s.status = 'Selesai'; s.note = p.reason === 'timeout' ? 'Waktu habis' : 'Selesai oleh siswa'; out = { session: st(s) }; break; }
-    case 'saveExam': { me(); const e = p.exam; if (!e.school || !e.name) throw new Error('Nama sekolah dan nama ujian wajib diisi.');
+    case 'saveExam': { me(); const e = p.exam; if (e.mode === 'internal') throw new Error('Mode soal pilihan ganda membutuhkan backend Google Sheets (isi CONFIG.API_URL).'); if (!e.school || !e.name) throw new Error('Nama sekolah dan nama ujian wajib diisi.');
       if (!/^(https:\/\/docs\.google\.com\/forms\/|data:)/i.test((e.link.match(/src=["']([^"']+)["']/i) || [0, e.link])[1])) throw new Error('Link harus berupa Google Form (https://docs.google.com/forms/...).');
       const row = { id: e.id || 'UJ-' + Date.now().toString(36).toUpperCase(), school: e.school, name: e.name, link: (e.link.match(/src=["']([^"']+)["']/i) || [0, e.link])[1], max: +e.max || 3, duration: +e.duration || 60, status: e.status };
       const i = db.exams.findIndex(x => x.id === row.id); i > -1 ? db.exams[i] = row : db.exams.push(row); out = { id: row.id, exams: db.exams }; break; }
@@ -962,7 +1168,7 @@ async function mockApi(a, p) {
 (async function boot() {
   try {
     const a = JSON.parse(sessionStorage.getItem('cbt_auth') || 'null');
-    if (a && a.token) { S.token = a.token; S.user = a.user; S.role = a.role; }
+    if (a && a.token) { S.token = a.token; S.user = a.user; S.role = a.role; S.apiVersion = a.v; }
   } catch (e) {}
   if (S.role === 'admin') return go('admin');
   if (S.role === 'siswa') {
