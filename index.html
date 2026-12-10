@@ -234,7 +234,7 @@
    KONFIGURASI
    ===================================================================== */
 var CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbyr8VAHFNlcxKqlA-xPVOujqxSpvZegXpmyabGKxjwXVv8z-kaaN1MQ0JSW7Hj9YXHk/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
+  API_URL: 'https://script.google.com/macros/s/AKfycbwGICwpp46hCp9aVjqkJIAdHiG8lF2X__v1x2L5xqBBkij53SKEV0iFcrCB-1bpHHxu/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
   HEARTBEAT_MS: 45000,    // sinkron status ujian ke server (dijarangkan + diacak agar 500 siswa tidak serentak)
   LOCKED_POLL_MS: 15000,  // saat terkunci: cek apakah proktor membuka kunci
   MONITOR_MS: 10000,      // refresh monitoring admin
@@ -1469,7 +1469,12 @@ function deviceLandscape(iw, ih) {
 }
 function layoutIssue() {
     try {
-        var iw = window.innerWidth, ih = window.innerHeight, sw = screen.width, sh = screen.height;
+        if (/iPhone|iPod/i.test(navigator.userAgent))
+            return '';
+        var vv = window.visualViewport, de = document.documentElement;
+        var iw = Math.max(window.innerWidth, de.clientWidth || 0, vv ? Math.round(vv.width * vv.scale) : 0);
+        var ih = Math.max(window.innerHeight, de.clientHeight || 0, vv ? Math.round(vv.height * vv.scale) : 0);
+        var sw = screen.width, sh = screen.height;
         if (!iw || !ih || !sw || !sh)
             return '';
         if (CONFIG.BLOCK_MULTI_SCREEN && screen.isExtended)
