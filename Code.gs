@@ -28,7 +28,7 @@ var SHEET_NAMES = {
   LOG: ['Log Pelanggaran']
 };
 var EXAM_HEAD = ['ID Ujian', 'Nama Sekolah', 'Nama Ujian', 'Link Google Form', 'Batas Pelanggaran', 'Durasi (Menit)', 'Status (Aktif/Nonaktif)'];
-var SESI_HEAD = ['Sesi ID', 'Nama Sekolah', 'Nomor Peserta', 'Nama Siswa', 'Kelas', 'ID Ujian', 'Nama Ujian', 'Mulai (ms)', 'Berakhir (ms)', 'Pelanggaran', 'Status', 'Terakhir Aktif (ms)', 'Waktu Selesai', 'Catatan'];
+var SESI_HEAD = ['Sesi ID', 'Nama Sekolah', 'Nomor Peserta', 'Nama Siswa', 'Kelas', 'ID Ujian', 'Nama Ujian', 'Mulai (ms)', 'Berakhir (ms)', 'Pelanggaran', 'Status', 'Terakhir Aktif (ms)', 'Waktu Selesai', 'Catatan', 'Jumlah Kunci', 'Buka Otomatis (ms)'];
 var LOG_HEAD = ['Waktu', 'Sesi ID', 'Nama Sekolah', 'Nomor Peserta', 'Nama Siswa', 'ID Ujian', 'Jenis', 'Detail', 'Pelanggaran Ke'];
 
 var ST = { RUN: 'Sedang Mengerjakan', LOCK: 'Terkunci', DONE: 'Selesai' };
@@ -37,6 +37,16 @@ var SES_TTL = 6 * 60 * 60;          // detik (maks CacheService)
 var ONLINE_WINDOW_MS = 100 * 1000;  // online jika heartbeat < 100 detik
 var MAX_LOGIN_FAIL = 5;
 var GRACE_MS = 120 * 1000;          // masa tenggang setelah waktu habis (harus > CONFIG.SUBMIT_GRACE_SEC di index.html)
+/* ---- BUKA KUNCI OTOMATIS ----------------------------------------------------
+ * Siswa yang melebihi batas pelanggaran akan terkunci. Kunci dibuka otomatis setelah:
+ *   kunci ke-1 = 5 menit, ke-2 = 10 menit, ke-3 = 20 menit, ke-4 = 30 menit.
+ * Kunci ke-5 dan seterusnya (di luar daftar) menunggu proktor, kecuali AUTO_UNLOCK_REPEAT_LAST = true.
+ * Kosongkan daftar ([]) untuk mematikan fitur ini (semua kunci menunggu proktor).
+ * Saat dibuka otomatis, jumlah pelanggaran kembali ke 0 (hitungan kunci tetap bertambah).
+ * AUTO_UNLOCK_EXTEND_TIME = true  -> waktu ujian ditambah sebesar lama terkunci (default false: waktu tetap berjalan). */
+var AUTO_UNLOCK_MIN = [5, 10, 20, 30];
+var AUTO_UNLOCK_REPEAT_LAST = false;
+var AUTO_UNLOCK_EXTEND_TIME = false;
 var TTL_STUDENTS = 600, TTL_GURU = 600, TTL_EXAM = 15, TTL_SCHOOLS = 300, TTL_MON = 6;
 
 /* ----------------------------- Router ------------------------------ */
@@ -303,7 +313,20 @@ function freshExamRows_() { return table_(sheet_(SHEET_NAMES.EXAM)); }
 
 /* ----------------------------- Sesi ----------------------------- */
 
-function sesiSheet_() { return sheet_(SHEET_NAMES.SESI, true, SESI_HEAD); }
+function sesiSheet_() {
+  var sh = sheet_(SHEET_NAMES.SESI, true, SESI_HEAD);
+  if (!cache_().get('sesi_cols16')) {                     // sheet lama (14 kolom) otomatis ditambah 2 kolom baru
+    try {
+      var need = SESI_HEAD.length;
+      if (sh.getMaxColumns() < need) sh.insertColumnsAfter(sh.getMaxColumns(), need - sh.getMaxColumns());
+      var h = sh.getRange(1, 1, 1, need).getValues()[0], fix = false;
+      for (var i = 14; i < need; i++) { if (!s_(h[i])) { h[i] = SESI_HEAD[i]; fix = true; } }
+      if (fix) sh.getRange(1, 15, 1, need - 14).setValues([h.slice(14)]).setFontWeight('bold').setBackground('#4F46E5').setFontColor('#FFFFFF');
+      cache_().put('sesi_cols16', '1', 21600);
+    } catch (e) {}
+  }
+  return sh;
+}
 function logSheet_() { return sheet_(SHEET_NAMES.LOG, true, LOG_HEAD); }
 
 function sid_(school, nomor, examId) {
@@ -318,7 +341,8 @@ function sesFromRow_(v) {
   return {
     id: s_(v[0]), school: s_(v[1]), nomor: s_(v[2]), nama: s_(v[3]), kelas: s_(v[4]), examId: s_(v[5]), examName: s_(v[6]),
     start: Number(v[7]) || 0, end: Number(v[8]) || 0, violations: Number(v[9]) || 0, status: s_(v[10]),
-    last: Number(v[11]) || 0, finishedAt: s_(v[12]), note: s_(v[13])
+    last: Number(v[11]) || 0, finishedAt: s_(v[12]), note: s_(v[13]),
+    locks: Number(v[14]) || 0, unlockAt: Number(v[15]) || 0
   };
 }
 /** Cache dulu; jika tidak ada (mis. cache terhapus) ambil dari Sheet. */
@@ -342,11 +366,39 @@ function expire_(s) {
   if (s.status === ST.RUN && Date.now() > s.end + GRACE_MS) {
     s.status = ST.DONE; s.finishedAt = nowStr_(); s.note = 'Waktu habis';
     putSes_(s);
+  } else if (s.status === ST.LOCK) {
+    autoUnlock_(s);
   }
   return s;
 }
+
+/** Lama kunci (menit) untuk kunci ke-n; 0 = tidak dibuka otomatis (menunggu proktor). */
+function lockMinutes_(n) {
+  if (!AUTO_UNLOCK_MIN.length) return 0;
+  var m = AUTO_UNLOCK_MIN[n - 1];
+  if (m == null && AUTO_UNLOCK_REPEAT_LAST) m = AUTO_UNLOCK_MIN[AUTO_UNLOCK_MIN.length - 1];
+  return Number(m) > 0 ? Number(m) : 0;
+}
+/** Buka kunci otomatis bila masa tunggu sudah lewat. Mengembalikan true jika status berubah. */
+function autoUnlock_(s) {
+  if (!s || s.status !== ST.LOCK || !(s.unlockAt > 0)) return false;
+  var now = Date.now();
+  if (now < s.unlockAt) return false;
+  var mins = lockMinutes_(s.locks || 1);
+  if (now > s.end + GRACE_MS) {                       // waktu ujian sudah habis selama terkunci -> tidak ada yang dibuka
+    s.status = ST.DONE; s.finishedAt = nowStr_(); s.unlockAt = 0; s.note = 'Waktu habis (saat terkunci)';
+    putSes_(s);
+    return true;
+  }
+  if (AUTO_UNLOCK_EXTEND_TIME) s.end += mins * 60000;
+  s.status = ST.RUN; s.violations = 0; s.last = now; s.unlockAt = 0; s.finishedAt = '';
+  s.note = 'Dibuka otomatis setelah ' + mins + ' menit (kunci ke-' + (s.locks || 1) + ')';
+  putSes_(s);
+  try { appendRetry_(logSheet_(), [new Date(), s.id, s.school, "'" + s.nomor, s.nama, s.examId, 'buka-otomatis', s.note, 0]); } catch (e) {}
+  return true;
+}
 function stateOf_(s, max) {
-  return { id: s.id, status: s.status, violations: s.violations, max: max || s.max || 3, endsAt: s.end, serverNow: Date.now(), note: s.note };
+  return { id: s.id, status: s.status, violations: s.violations, max: max || s.max || 3, endsAt: s.end, serverNow: Date.now(), note: s.note, locks: s.locks || 0, unlockAt: s.unlockAt || 0 };
 }
 function appendRetry_(sh, row) {
   for (var i = 0; i < 3; i++) {
@@ -386,18 +438,20 @@ function flushSessions_() {
     var out = [], changed = false;
     for (var i = 0; i < vals.length; i++) {
       var v = vals[i], raw = m[keys[i]];
-      var cur = [v[8], v[9], v[10], v[11], v[12], v[13]];
+      var cur = [v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15]];
       if (raw) {
         var s = JSON.parse(raw);
-        var nw = [s.end, s.violations, s.status, s.last || 0, s.finishedAt ? "'" + s.finishedAt : '', s.note || ''];
+        if (s.status === ST.LOCK) autoUnlock_(s);        // pemicu tiap menit ikut membuka kunci yang masa tunggunya habis
+        var nw = [s.end, s.violations, s.status, s.last || 0, s.finishedAt ? "'" + s.finishedAt : '', s.note || '', s.locks || 0, s.unlockAt || 0];
         if (Number(cur[0]) !== Number(s.end) || Number(cur[1]) !== Number(s.violations) || s_(cur[2]) !== s_(s.status) ||
-            Math.abs((Number(cur[3]) || 0) - (Number(s.last) || 0)) >= 30000 || s_(cur[4]) !== s_(s.finishedAt) || s_(cur[5]) !== s_(s.note)) {
+            Math.abs((Number(cur[3]) || 0) - (Number(s.last) || 0)) >= 30000 || s_(cur[4]) !== s_(s.finishedAt) || s_(cur[5]) !== s_(s.note) ||
+            Number(cur[6] || 0) !== Number(s.locks || 0) || Number(cur[7] || 0) !== Number(s.unlockAt || 0)) {
           changed = true; out.push(nw); continue;
         }
       }
       out.push(cur);
     }
-    if (changed) sh.getRange(2, 9, out.length, 6).setValues(out);
+    if (changed) sh.getRange(2, 9, out.length, 8).setValues(out);
   } finally { if (got) { try { lock.releaseLock(); } catch (x) {} } }
 }
 function flushSessions() { flushSessions_(); }
@@ -488,8 +542,8 @@ function startExam_(req) {
   var s = loadSes_(id);
   if (!s) {
     s = { id: id, school: u.school, nomor: u.nomor, nama: u.nama, kelas: u.kelas, examId: ex.id, examName: ex.name,
-      start: now, end: now + ex.duration * 60000, violations: 0, status: ST.RUN, last: now, finishedAt: '', note: 'Mulai', max: ex.max };
-    appendRetry_(sesiSheet_(), [id, u.school, "'" + u.nomor, u.nama, u.kelas, ex.id, ex.name, now, s.end, 0, ST.RUN, now, '', 'Mulai']);
+      start: now, end: now + ex.duration * 60000, violations: 0, status: ST.RUN, last: now, finishedAt: '', note: 'Mulai', max: ex.max, locks: 0, unlockAt: 0 };
+    appendRetry_(sesiSheet_(), [id, u.school, "'" + u.nomor, u.nama, u.kelas, ex.id, ex.name, now, s.end, 0, ST.RUN, now, '', 'Mulai', 0, 0]);
   } else {
     expire_(s);
   }
@@ -522,7 +576,12 @@ function logViolation_(req) {
   if (s.status === ST.RUN) {
     var n = s.violations + 1;
     s.violations = n; s.max = max; s.last = Date.now();
-    if (n >= max) { s.status = ST.LOCK; s.note = 'Terkunci otomatis: melebihi batas pelanggaran'; }
+    if (n >= max) {
+      s.status = ST.LOCK; s.locks = (s.locks || 0) + 1;
+      var mins = lockMinutes_(s.locks);
+      s.unlockAt = mins ? Date.now() + mins * 60000 : 0;
+      s.note = 'Terkunci otomatis (kunci ke-' + s.locks + '): melebihi batas pelanggaran' + (mins ? '. Dibuka otomatis dalam ' + mins + ' menit' : '. Menunggu proktor');
+    }
     putSes_(s);
     try { appendRetry_(logSheet_(), [new Date(), s.id, s.school, "'" + s.nomor, s.nama, s.examId, s_(req.type), s_(req.detail).substring(0, 200), n]); } catch (e2) {}
   }
@@ -533,7 +592,7 @@ function finishExam_(req) {
   var u = auth_(req, 'siswa');
   var s = ownSes_(req, u);
   if (s.status !== ST.DONE) {
-    s.status = ST.DONE; s.finishedAt = nowStr_(); s.last = Date.now();
+    s.status = ST.DONE; s.finishedAt = nowStr_(); s.last = Date.now(); s.unlockAt = 0;
     s.note = s_(req.reason) === 'timeout' ? 'Waktu habis' : 'Selesai oleh siswa';
     putSes_(s);
   }
@@ -593,12 +652,14 @@ function getMonitor_(req) {
   var list = allSesMerged_().filter(function (s) {
     return canSchool_(u, s.school) && (!req.examId || s.examId === req.examId);
   }).map(function (s) {
+    if (s.status === ST.LOCK) autoUnlock_(s);
     var st = s.status, note = s.note;
     if (st === ST.RUN && now > s.end + GRACE_MS) { st = ST.DONE; note = 'Waktu habis'; }
     return {
       id: s.id, school: s.school, nomor: s.nomor, nama: s.nama, kelas: s.kelas, examId: s.examId, examName: s.examName,
       violations: s.violations, status: st, last: s.last, end: s.end, note: note,
-      online: st === ST.RUN && now - (s.last || 0) < ONLINE_WINDOW_MS
+      online: st === ST.RUN && now - (s.last || 0) < ONLINE_WINDOW_MS,
+      locks: s.locks || 0, unlockAt: s.unlockAt || 0
     };
   });
   list.sort(function (a, b) { return b.last - a.last; });
@@ -625,7 +686,7 @@ function resetSession_(req) {
     var newEnd = Math.max(s.end, now) + extra * 60000;
     if (newEnd - now < 30000) throw new Error('Waktu ujian ' + s.nama + ' sudah habis. Isi "Tambah waktu" minimal 1 menit.');
     s.status = ST.RUN; s.violations = reset ? 0 : Math.max(0, maxOf(s) - 1);
-    s.last = now; s.end = newEnd; s.finishedAt = ''; s.note = 'Dibuka proktor: ' + who;
+    s.last = now; s.end = newEnd; s.finishedAt = ''; s.unlockAt = 0; s.note = 'Dibuka proktor: ' + who;
     putSes_(s);
   }
 
@@ -646,9 +707,9 @@ function resetSession_(req) {
   if (req.op === 'unlock') {
     unlockOne(s);
   } else if (req.op === 'finish') {
-    s.status = ST.DONE; s.finishedAt = nowStr_(); s.note = 'Diselesaikan proktor: ' + who; putSes_(s);
+    s.status = ST.DONE; s.finishedAt = nowStr_(); s.unlockAt = 0; s.note = 'Diselesaikan proktor: ' + who; putSes_(s);
   } else if (req.op === 'lock') {
-    s.status = ST.LOCK; s.note = 'Dikunci proktor: ' + who; putSes_(s);
+    s.status = ST.LOCK; s.unlockAt = 0; s.note = 'Dikunci proktor: ' + who; putSes_(s);
   } else {
     throw new Error('Operasi tidak dikenal.');
   }

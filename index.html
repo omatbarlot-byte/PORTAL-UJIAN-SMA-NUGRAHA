@@ -234,7 +234,8 @@
    KONFIGURASI
    ===================================================================== */
 var CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbwGICwpp46hCp9aVjqkJIAdHiG8lF2X__v1x2L5xqBBkij53SKEV0iFcrCB-1bpHHxu/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
+  API_URL: 'https://script.google.com/macros/s/AKfycbwXq55tCjVl2K5zvNpmBrwCFyA4RuhZsfR-jtXAVbUAwlrNuzhW5eBTMGCmmHB52As-/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
+  API_TIMEOUT_MS: 25000,  // batas tunggu satu permintaan ke server (ms); lewat dari ini dianggap gagal lalu diulang / disimpan untuk dikirim ulang
   HEARTBEAT_MS: 45000,    // sinkron status ujian ke server (dijarangkan + diacak agar 500 siswa tidak serentak)
   LOCKED_POLL_MS: 15000,  // saat terkunci: cek apakah proktor membuka kunci
   MONITOR_MS: 10000,      // refresh monitoring admin
@@ -522,86 +523,232 @@ var clearTimers = function () { while (timers.length)
     clearInterval(timers.pop()); };
 var RETRY_OK = { getSchools: 3, loginSiswa: 3, loginAdmin: 3, getExams: 3, startExam: 4, heartbeat: 2, finishExam: 3, getMonitor: 1 };
 var busyToastAt = 0;
-function api(action_1) {
-    return __awaiter(this, arguments, void 0, function (action, payload) {
-        var maxTry, lastErr, _loop_1, i, state_1;
-        if (payload === void 0) { payload = {}; }
+function fetchT(url, opts, ms) {
+    return new Promise(function (resolve, reject) {
+        var done = false, ctl = null;
+        try {
+            if (typeof AbortSignal !== 'undefined') {
+                ctl = new AbortController();
+                if (ctl.signal instanceof AbortSignal)
+                    opts.signal = ctl.signal;
+                else
+                    ctl = null;
+            }
+        }
+        catch (e) {
+            ctl = null;
+        }
+        var t = setTimeout(function () { if (done)
+            return; done = true; try {
+            ctl && ctl.abort && ctl.abort();
+        }
+        catch (e) { } reject(Object.assign(new Error('timeout'), { name: 'AbortError' })); }, ms);
+        fetch(url, opts).then(function (res) { return res.text().then(function (txt) { if (!done) {
+            done = true;
+            clearTimeout(t);
+            resolve(txt);
+        } }, function (e) { if (!done) {
+            done = true;
+            clearTimeout(t);
+            reject(e);
+        } }); }, function (e) { if (!done) {
+            done = true;
+            clearTimeout(t);
+            reject(e);
+        } });
+    });
+}
+var probeAt = 0, probeMsg = '';
+function netDiag() {
+    return __awaiter(this, void 0, void 0, function () {
+        var reach, e_2;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
+                    if (probeMsg && Date.now() - probeAt < 30000)
+                        return [2, probeMsg];
+                    reach = false;
+                    _a.label = 1;
+                case 1:
+                    _a.trys.push([1, 3, , 4]);
+                    return [4, fetchT(CONFIG.API_URL, { method: 'GET', mode: 'no-cors', cache: 'no-store' }, 7000)];
+                case 2:
+                    _a.sent();
+                    reach = true;
+                    return [3, 4];
+                case 3:
+                    e_2 = _a.sent();
+                    return [3, 4];
+                case 4:
+                    probeAt = Date.now();
+                    probeMsg = reach
+                        ? 'Server terjangkau tetapi balasannya DIBLOKIR peramban (CORS). Admin: deploy ulang Web App Apps Script dengan akses “Siapa saja (Anyone)”, lalu tempel URL /exec terbaru di CONFIG.'
+                        : (navigator.onLine === false ? 'Tidak ada koneksi internet. Periksa Wi-Fi / data seluler Anda.' : 'Server tidak terjangkau. Koneksi lambat, atau jaringan/DNS (mis. Wi-Fi sekolah) memblokir script.google.com. Coba pindah ke data seluler.');
+                    return [2, probeMsg];
+            }
+        });
+    });
+}
+function api(action_1) {
+    return __awaiter(this, arguments, void 0, function (action, payload, opt) {
+        var maxTry, quiet, tmo, lastErr, lastTransient, i, txt, data, e_3, transient, net, msg, _a, _b;
+        if (payload === void 0) { payload = {}; }
+        if (opt === void 0) { opt = {}; }
+        return __generator(this, function (_c) {
+            switch (_c.label) {
+                case 0:
                     if (!CONFIG.API_URL)
                         return [2, mockApi(action, payload)];
-                    maxTry = (RETRY_OK[action] || 0) + 1;
-                    _loop_1 = function (i) {
-                        var ctl, to, res, txt, data, e_2, transient;
+                    maxTry = (RETRY_OK[action] || 0) + 1, quiet = !!opt.quiet, tmo = +CONFIG.API_TIMEOUT_MS || 25000;
+                    lastTransient = false;
+                    i = 0;
+                    _c.label = 1;
+                case 1:
+                    if (!(i < maxTry)) return [3, 7];
+                    _c.label = 2;
+                case 2:
+                    _c.trys.push([2, 4, , 6]);
+                    return [4, fetchT(CONFIG.API_URL, {
+                            method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify(__assign({ action: action, token: S.token }, payload))
+                        }, (action === 'heartbeat' || action === 'logViolation') ? Math.min(tmo, 15000) : tmo)];
+                case 3:
+                    txt = _c.sent();
+                    data = void 0;
+                    try {
+                        data = JSON.parse(txt);
+                    }
+                    catch (e) {
+                        throw Object.assign(new Error('Server sedang sibuk.'), { retry: true });
+                    }
+                    if (!data.ok) {
+                        if (!quiet && /login ulang|Token tidak ada/i.test(data.error || ''))
+                            forceLogout('Sesi login berakhir.');
+                        throw new Error(data.error || 'Terjadi kesalahan.');
+                    }
+                    return [2, data];
+                case 4:
+                    e_3 = _c.sent();
+                    lastErr = e_3;
+                    transient = e_3.retry || e_3.name === 'AbortError' || e_3 instanceof TypeError || /sibuk|timeout|too many|terlalu banyak.*server|Service invoked|Spreadsheets/i.test(e_3.message || '');
+                    lastTransient = !!transient;
+                    if (!transient || i === maxTry - 1)
+                        return [3, 7];
+                    if (!quiet && action !== 'heartbeat' && Date.now() - busyToastAt > 6000) {
+                        busyToastAt = Date.now();
+                        toast('Server sedang padat, mencoba lagi…', 'info', 3000);
+                    }
+                    return [4, sleep(Math.min(9000, 700 * Math.pow(2, i)) + Math.random() * 900)];
+                case 5:
+                    _c.sent();
+                    return [3, 6];
+                case 6:
+                    i++;
+                    return [3, 1];
+                case 7:
+                    if (!lastTransient) return [3, 13];
+                    net = lastErr && (lastErr.name === 'AbortError' || lastErr instanceof TypeError);
+                    if (!net) return [3, 11];
+                    if (!(action === 'heartbeat')) return [3, 8];
+                    _b = 'Koneksi ke server terputus.';
+                    return [3, 10];
+                case 8: return [4, netDiag()];
+                case 9:
+                    _b = _c.sent();
+                    _c.label = 10;
+                case 10:
+                    _a = (_b);
+                    return [3, 12];
+                case 11:
+                    _a = lastErr.message;
+                    _c.label = 12;
+                case 12:
+                    msg = _a;
+                    throw Object.assign(new Error(msg), { net: true });
+                case 13: throw lastErr;
+            }
+        });
+    });
+}
+var OB_KEY = 'cbt_outbox_v1';
+function outboxList() { try {
+    return JSON.parse(localStorage.getItem(OB_KEY) || '[]') || [];
+}
+catch (e) {
+    return [];
+} }
+function outboxSave(a) { try {
+    if (a.length)
+        localStorage.setItem(OB_KEY, JSON.stringify(a.slice(-200)));
+    else
+        localStorage.removeItem(OB_KEY);
+}
+catch (e) { } }
+function outboxAdd(action, payload) {
+    var a = outboxList();
+    a.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), action: action, payload: payload, token: S.token, ts: Date.now() });
+    outboxSave(a);
+}
+var obBusy = false;
+function flushOutbox() {
+    return __awaiter(this, void 0, void 0, function () {
+        var a, _loop_1, state_1, st;
+        return __generator(this, function (_a) {
+            switch (_a.label) {
+                case 0:
+                    if (obBusy || !CONFIG.API_URL)
+                        return [2];
+                    obBusy = true;
+                    _a.label = 1;
+                case 1:
+                    _a.trys.push([1, , 5, 6]);
+                    a = outboxList();
+                    _loop_1 = function () {
+                        var it, r, e_4;
                         return __generator(this, function (_b) {
                             switch (_b.label) {
                                 case 0:
-                                    ctl = new AbortController(), to = setTimeout(function () { return ctl.abort(); }, 25000);
+                                    it = a[0];
                                     _b.label = 1;
                                 case 1:
-                                    _b.trys.push([1, 4, , 6]);
-                                    return [4, fetch(CONFIG.API_URL, {
-                                            method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                                            body: JSON.stringify(__assign({ action: action, token: S.token }, payload)), signal: ctl.signal
-                                        })];
+                                    _b.trys.push([1, 3, , 4]);
+                                    return [4, api(it.action, Object.assign({}, it.payload, { token: it.token }), { quiet: true })];
                                 case 2:
-                                    res = _b.sent();
-                                    return [4, res.text()];
+                                    r = _b.sent();
+                                    outboxSave(outboxList().filter(function (x) { return x.id !== it.id; }));
+                                    if (it.action === 'logViolation' && X && X.sid === it.payload.sessionId && r && r.session)
+                                        applySession(r.session, false);
+                                    return [3, 4];
                                 case 3:
-                                    txt = _b.sent();
-                                    clearTimeout(to);
-                                    data = void 0;
-                                    try {
-                                        data = JSON.parse(txt);
-                                    }
-                                    catch (e) {
-                                        throw Object.assign(new Error('Server sedang sibuk.'), { retry: true });
-                                    }
-                                    if (!data.ok) {
-                                        if (/login ulang|Token tidak ada/i.test(data.error || ''))
-                                            forceLogout('Sesi login berakhir.');
-                                        throw new Error(data.error || 'Terjadi kesalahan.');
-                                    }
-                                    return [2, { value: data }];
-                                case 4:
-                                    e_2 = _b.sent();
-                                    clearTimeout(to);
-                                    lastErr = e_2;
-                                    transient = e_2.retry || e_2.name === 'AbortError' || e_2 instanceof TypeError || /sibuk|timeout|too many|terlalu banyak.*server|Service invoked|Spreadsheets/i.test(e_2.message || '');
-                                    if (!transient || i === maxTry - 1)
+                                    e_4 = _b.sent();
+                                    if (e_4 && e_4.net)
                                         return [2, "break"];
-                                    if (action !== 'heartbeat' && Date.now() - busyToastAt > 6000) {
-                                        busyToastAt = Date.now();
-                                        toast('Server sedang padat, mencoba lagi…', 'info', 3000);
-                                    }
-                                    return [4, sleep(Math.min(9000, 700 * Math.pow(2, i)) + Math.random() * 900)];
-                                case 5:
-                                    _b.sent();
-                                    return [3, 6];
-                                case 6: return [2];
+                                    outboxSave(outboxList().filter(function (x) { return x.id !== it.id; }));
+                                    return [3, 4];
+                                case 4:
+                                    a = outboxList();
+                                    return [2];
                             }
                         });
                     };
-                    i = 0;
-                    _a.label = 1;
-                case 1:
-                    if (!(i < maxTry)) return [3, 4];
-                    return [5, _loop_1(i)];
+                    _a.label = 2;
                 case 2:
+                    if (!a.length) return [3, 4];
+                    return [5, _loop_1()];
+                case 3:
                     state_1 = _a.sent();
-                    if (typeof state_1 === "object")
-                        return [2, state_1.value];
                     if (state_1 === "break")
                         return [3, 4];
-                    _a.label = 3;
-                case 3:
-                    i++;
-                    return [3, 1];
+                    return [3, 2];
                 case 4:
-                    if (lastErr && (lastErr.name === 'AbortError' || lastErr instanceof TypeError))
-                        throw new Error('Koneksi ke server lambat atau terputus. Coba lagi sebentar.');
-                    throw lastErr;
+                    st = $('#outstat');
+                    if (st)
+                        st.textContent = outboxList().length ? 'Menunggu koneksi… data akan dikirim otomatis.' : 'Terkirim ✓ Data ujian Anda sudah diterima server.';
+                    return [3, 6];
+                case 5:
+                    obBusy = false;
+                    return [7];
+                case 6: return [2];
             }
         });
     });
@@ -649,7 +796,7 @@ function schoolAsText() { var el = $('#school'); if (el && el.tagName === 'SELEC
     el.outerHTML = '<input id="school" class="input" placeholder="Ketik nama sekolah persis seperti di sheet">'; }
 function viewSiswaLogin() {
     return __awaiter(this, void 0, void 0, function () {
-        var sc, c, r, e_3;
+        var sc, c, r, e_5;
         var _this = this;
         return __generator(this, function (_a) {
             switch (_a.label) {
@@ -688,13 +835,13 @@ function viewSiswaLogin() {
                     }
                     return [3, 5];
                 case 4:
-                    e_3 = _a.sent();
+                    e_5 = _a.sent();
                     schoolAsText();
-                    setErr('Daftar sekolah gagal dimuat (' + e_3.message + '). Ketik nama sekolah secara manual, atau muat ulang halaman.');
+                    setErr('Daftar sekolah gagal dimuat (' + e_5.message + '). Ketik nama sekolah secara manual, atau muat ulang halaman.');
                     return [3, 5];
                 case 5:
                     $('#f').onsubmit = function (ev) { return __awaiter(_this, void 0, void 0, function () {
-                        var btn, r, e_4;
+                        var btn, r, e_6;
                         return __generator(this, function (_a) {
                             switch (_a.label) {
                                 case 0:
@@ -717,8 +864,8 @@ function viewSiswaLogin() {
                                     go('siswaDash');
                                     return [3, 4];
                                 case 3:
-                                    e_4 = _a.sent();
-                                    setErr(e_4.message);
+                                    e_6 = _a.sent();
+                                    setErr(e_6.message);
                                     busy(btn, false, 'Masuk');
                                     return [3, 4];
                                 case 4: return [2];
@@ -737,7 +884,7 @@ function viewAdminLogin() {
     bindEye();
     icons();
     $('#f').onsubmit = function (ev) { return __awaiter(_this, void 0, void 0, function () {
-        var btn, r, e_5;
+        var btn, r, e_7;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
@@ -760,8 +907,8 @@ function viewAdminLogin() {
                     go('admin');
                     return [3, 4];
                 case 3:
-                    e_5 = _a.sent();
-                    setErr(e_5.message);
+                    e_7 = _a.sent();
+                    setErr(e_7.message);
                     busy(btn, false, 'Masuk');
                     return [3, 4];
                 case 4: return [2];
@@ -773,6 +920,7 @@ var RULES = [
     IS_IOS ? 'Selama ujian, tetap di halaman ini. Berpindah aplikasi atau menutup halaman dihitung sebagai pelanggaran.' : 'Ujian berjalan dalam mode layar penuh. Keluar dari layar penuh dihitung sebagai pelanggaran.',
     'Berpindah tab, membuka aplikasi lain, atau meminimalkan jendela dihitung sebagai pelanggaran. Soal langsung disembunyikan selama Anda di luar halaman ujian.' + (CONFIG.AWAY_GUARD && CONFIG.AWAY_STRIKE_SEC > 0 ? ' Setiap ' + CONFIG.AWAY_STRIKE_SEC + ' detik di luar halaman menambah 1 pelanggaran' : '') + (CONFIG.AWAY_GUARD && CONFIG.AWAY_LOCK_SEC > 0 ? ', dan lebih dari ' + CONFIG.AWAY_LOCK_SEC + ' detik membuat ujian langsung terkunci.' : '.'),
     'Klik kanan, salin, tempel, F12, dan pintasan keyboard tertentu dinonaktifkan.',
+    'Jika ujian terkunci karena melebihi batas pelanggaran, kunci dibuka otomatis: kunci ke-1 setelah 5 menit, ke-2 setelah 10 menit, ke-3 setelah 20 menit, ke-4 setelah 30 menit. Waktu ujian tetap berjalan selama terkunci.',
     'Split-screen, jendela mengambang (pop-up view / slide over), dan layar yang ditumpuki aplikasi atau panel lain dilarang. Soal langsung disembunyikan dan dicatat sebagai pelanggaran sampai tampilan kembali penuh.',
     'Dilarang membuka Google Gemini, ChatGPT, Copilot, atau AI lain di tab, aplikasi, panel samping, maupun perangkat lain. Perpindahan fokus dan aplikasi AI yang terdeteksi dicatat sebagai pelanggaran.',
     'Jika pelanggaran mencapai batas, ujian terkunci otomatis dan hanya proktor yang dapat membukanya.',
@@ -828,7 +976,7 @@ function bindInstall() {
     var b = $('#pwa');
     if (!b)
         return;
-    b.onclick = function () { return __awaiter(_this, void 0, void 0, function () { var e_6; return __generator(this, function (_a) {
+    b.onclick = function () { return __awaiter(_this, void 0, void 0, function () { var e_8; return __generator(this, function (_a) {
         switch (_a.label) {
             case 0:
                 if (!installEvt)
@@ -842,7 +990,7 @@ function bindInstall() {
                 _a.sent();
                 return [3, 4];
             case 3:
-                e_6 = _a.sent();
+                e_8 = _a.sent();
                 return [3, 4];
             case 4:
                 installEvt = null;
@@ -863,7 +1011,7 @@ function showInstallGuide() {
 }
 function loadStudentExams() {
     return __awaiter(this, arguments, void 0, function (force) {
-        var box, _a, e_7;
+        var box, _a, e_9;
         if (force === void 0) { force = true; }
         return __generator(this, function (_b) {
             switch (_b.label) {
@@ -885,8 +1033,8 @@ function loadStudentExams() {
                     _b.label = 3;
                 case 3: return [3, 5];
                 case 4:
-                    e_7 = _b.sent();
-                    box.innerHTML = "<div class=\"text-sm text-red-300\">".concat(esc(e_7.message), "</div>");
+                    e_9 = _b.sent();
+                    box.innerHTML = "<div class=\"text-sm text-red-300\">".concat(esc(e_9.message), "</div>");
                     return [2];
                 case 5:
                     if (!S.exams.length) {
@@ -915,7 +1063,7 @@ function syncStart() { var b = $('#start'); if (b)
 var X = null;
 function beginExam(examId_1) {
     return __awaiter(this, arguments, void 0, function (examId, resume) {
-        var noFS, e_8, btn, r, e_9;
+        var noFS, e_10, btn, r, e_11;
         if (resume === void 0) { resume = false; }
         return __generator(this, function (_a) {
             switch (_a.label) {
@@ -943,7 +1091,7 @@ function beginExam(examId_1) {
                     lockOrientation();
                     return [3, 4];
                 case 3:
-                    e_8 = _a.sent();
+                    e_10 = _a.sent();
                     if (!(MOBILE && CONFIG.ALLOW_MOBILE))
                         return [2, toast(MOBILE ? 'Ujian lewat HP tidak diizinkan. Gunakan laptop atau PC.' : 'Layar penuh ditolak atau tidak didukung. Gunakan Chrome/Edge di laptop atau PC.', 'err', 6000)];
                     if (!isStandalone() && fsPolicy() === 'wajib')
@@ -969,10 +1117,10 @@ function beginExam(examId_1) {
                     r = _a.sent();
                     return [3, 10];
                 case 9:
-                    e_9 = _a.sent();
+                    e_11 = _a.sent();
                     if (inFS())
                         exitFS().catch(function () { });
-                    toast(e_9.message, 'err', 5000);
+                    toast(e_11.message, 'err', 5000);
                     if (resume) {
                         sessionStorage.removeItem('cbt_exam');
                         document.body.classList.remove('in-exam');
@@ -991,6 +1139,7 @@ function beginExam(examId_1) {
                     X = {
                         exam: r.exam, sid: r.session.id, max: r.session.max, v: r.session.violations, state: 'run', link: r.exam.link || '',
                         offset: r.session.serverNow - Date.now(), endsAt: r.session.endsAt, lastV: 0, pending: [], off: [], timers: [], resumed: resume,
+                        unlockAt: r.session.unlockAt || 0, locks: r.session.locks || 0, lastNote: r.session.note || '',
                         noFS: noFS
                     };
                     document.body.classList.add('in-exam');
@@ -1151,61 +1300,45 @@ function applySession(s, hold) {
     X.max = s.max;
     X.endsAt = s.endsAt;
     X.offset = s.serverNow - Date.now();
+    X.unlockAt = s.unlockAt || 0;
+    X.locks = s.locks || 0;
+    X.lastNote = s.note || '';
     updBadge();
     if (s.status === 'Terkunci' && X.state === 'run')
         showLockout('cheat');
     else if (s.status === 'Selesai' && X.state !== 'done') {
         s.note === 'Waktu habis' ? showLockout('time') : endExam();
     }
+    else if (s.status === 'Terkunci' && X.state === 'locked' && X.unlockAt > 0 && !$('#unlockcd'))
+        showLockout('cheat');
     else if (s.status === 'Sedang Mengerjakan' && X.state === 'locked' && !hold)
         resumeAfterUnlock();
 }
 function heartbeat() {
     return __awaiter(this, void 0, void 0, function () {
-        var r, e_10;
+        var r, e_12;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
                     if (!X || X.state === 'done')
                         return [2];
+                    flushOutbox().catch(function () { });
                     _a.label = 1;
                 case 1:
-                    _a.trys.push([1, 4, , 5]);
-                    return [4, flushPending()];
-                case 2:
-                    _a.sent();
+                    _a.trys.push([1, 3, , 4]);
                     return [4, api('heartbeat', { sessionId: X.sid, wantLink: X.state === 'locked' })];
-                case 3:
+                case 2:
                     r = _a.sent();
                     setConn(true);
                     if (r.link)
                         X.link = r.link;
                     applySession(r.session);
-                    return [3, 5];
-                case 4:
-                    e_10 = _a.sent();
+                    return [3, 4];
+                case 3:
+                    e_12 = _a.sent();
                     setConn(false);
-                    return [3, 5];
-                case 5: return [2];
-            }
-        });
-    });
-}
-function flushPending() {
-    return __awaiter(this, void 0, void 0, function () {
-        var p, r;
-        return __generator(this, function (_a) {
-            switch (_a.label) {
-                case 0:
-                    if (!X.pending.length) return [3, 2];
-                    p = X.pending[0];
-                    return [4, api('logViolation', __assign({ sessionId: X.sid }, p))];
-                case 1:
-                    r = _a.sent();
-                    X.pending.shift();
-                    applySession(r.session);
-                    return [3, 0];
-                case 2: return [2];
+                    return [3, 4];
+                case 4: return [2];
             }
         });
     });
@@ -1225,10 +1358,8 @@ function violation(type, label) {
     x.q = (x.q || Promise.resolve()).then(function () { return api('logViolation', { sessionId: x.sid, type: type, detail: label }).then(function (r) { x.inflight--; if (X === x) {
         setConn(true);
         applySession(r.session, x.inflight > 0);
-    } }, function () { x.inflight--; if (X === x) {
-        setConn(false);
-        x.pending.push({ type: type, detail: label });
-    } }); });
+    } }, function () { x.inflight--; outboxAdd('logViolation', { sessionId: x.sid, type: type, detail: label }); if (X === x)
+        setConn(false); }); });
     if (lock)
         return showLockout('cheat');
     showWarn("Peringatan! Anda meninggalkan halaman ujian (Pelanggaran ke-".concat(n, " dari ").concat(X.max, ")"), label);
@@ -1255,7 +1386,7 @@ function showPause() {
     el.innerHTML = "<div class=\"max-w-md\"><div class=\"mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-amber-500/15 text-amber-300\">".concat(ic('maximize', 'w-8 h-8'), "</div>\n    <h2 class=\"text-2xl font-extrabold text-white\">Kembali ke layar penuh</h2><p class=\"mt-2 text-sm text-slate-400\">Soal disembunyikan sampai Anda masuk kembali ke mode layar penuh. Waktu ujian tetap berjalan, dan waktu di luar layar penuh dihitung sebagai pelanggaran.</p>\n    <button class=\"btn btn-primary mt-6\" id=\"fsback\">").concat(ic('maximize', 'w-4 h-4'), " Lanjutkan ujian</button></div>");
     $('#layer').appendChild(el);
     icons();
-    $('#fsback').onclick = function () { return __awaiter(_this, void 0, void 0, function () { var e_11; return __generator(this, function (_a) {
+    $('#fsback').onclick = function () { return __awaiter(_this, void 0, void 0, function () { var e_13; return __generator(this, function (_a) {
         switch (_a.label) {
             case 0:
                 _a.trys.push([0, 2, , 3]);
@@ -1266,7 +1397,7 @@ function showPause() {
                 el.remove();
                 return [3, 3];
             case 2:
-                e_11 = _a.sent();
+                e_13 = _a.sent();
                 toast('Layar penuh ditolak browser.', 'err');
                 return [3, 3];
             case 3: return [2];
@@ -1497,7 +1628,7 @@ function layoutIssue() {
     return '';
 }
 function foreignOverlay() {
-    var e_12, _a;
+    var e_14, _a;
     try {
         var W = window.innerWidth, H = window.innerHeight;
         var pts = [[.5, .5], [.15, .3], [.85, .3], [.15, .75], [.85, .75], [.5, .2], [.5, .85], [.05, .5], [.95, .5]];
@@ -1512,12 +1643,12 @@ function foreignOverlay() {
                 return (el.tagName || 'elemen').toLowerCase() + (el.id ? '#' + el.id : '');
             }
         }
-        catch (e_12_1) { e_12 = { error: e_12_1 }; }
+        catch (e_14_1) { e_14 = { error: e_14_1 }; }
         finally {
             try {
                 if (pts_1_1 && !pts_1_1.done && (_a = pts_1.return)) _a.call(pts_1);
             }
-            finally { if (e_12) throw e_12.error; }
+            finally { if (e_14) throw e_14.error; }
         }
     }
     catch (e) { }
@@ -1593,6 +1724,37 @@ function attachLayoutGuard(on) {
 }
 function cleanupExam() { var _a, _b; keepAwake(false); (_a = $('#awaycover')) === null || _a === void 0 ? void 0 : _a.remove(); (_b = $('#splitblock')) === null || _b === void 0 ? void 0 : _b.remove(); if (!X)
     return; X.off.forEach(function (f) { return f(); }); X.timers.forEach(clearInterval); X = null; }
+/* ---- kunci bertingkat: dibuka otomatis (5 / 10 / 20 / 30 menit) ---- */
+function lockText() {
+    if (X && X.unlockAt > 0)
+        return 'Anda melebihi batas pelanggaran (kunci ke-' + (X.locks || 1) + '). Ujian akan dibuka otomatis setelah masa tunggu berakhir. Waktu ujian tetap berjalan selama terkunci.';
+    return 'Anda telah melebihi batas kecurangan yang diizinkan. Silakan hubungi proktor/pengawas ujian.';
+}
+function lockInfoHtml() {
+    if (X && X.unlockAt > 0)
+        return '<div style="margin-top:1.25rem;padding:1rem 1.5rem;border-radius:1rem;background:rgba(0,0,0,.3)"><div class="text-xs text-red-200">Dibuka otomatis dalam</div><div id="unlockcd" style="margin-top:.25rem;font:800 2.25rem/2.5rem ui-monospace,Menlo,Consolas,monospace;color:#fff">--:--</div><div class="text-xs text-red-200" style="margin-top:.5rem;opacity:.8">Atau hubungi proktor untuk membuka lebih cepat.</div></div>';
+    return '<div class="mt-5 inline-flex items-center gap-2 rounded-full bg-black/30 px-4 py-2 text-xs text-red-200"><span class="pulse" style="--c:#F87171"></span> Menunggu proktor\u2026 halaman ini akan terbuka otomatis jika kunci dilepas</div>';
+}
+function unlockTick() {
+    if (!X || X.state !== 'locked') {
+        if (X)
+            clearInterval(X.unlockTimer);
+        return;
+    }
+    var el = $('#unlockcd');
+    if (!el || !(X.unlockAt > 0))
+        return;
+    var left = Math.ceil((X.unlockAt - (Date.now() + X.offset)) / 1000);
+    if (left > 0) {
+        el.textContent = fmtTime(left);
+        return;
+    }
+    el.textContent = 'Membuka\u2026';
+    if (!X.unlockPoll || Date.now() - X.unlockPoll > 4000) {   // tanya server tiap 4 detik sampai kunci benar-benar terbuka
+        X.unlockPoll = Date.now();
+        heartbeat();
+    }
+}
 function showLockout(kind) {
     var _a, _b, _c, _d, _e, _f;
     if (!X)
@@ -1619,14 +1781,19 @@ function showLockout(kind) {
     var el = document.createElement('div');
     el.id = 'lockout';
     el.className = 'pointer-events-auto fixed inset-0 z-[99] flex items-center justify-center p-6 text-center ' + (cheat ? 'bg-red-950' : 'bg-slate-950');
-    el.innerHTML = "<div class=\"enter max-w-lg\"><div class=\"mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full ".concat(cheat ? 'bg-red-500/20 text-red-300 danger-glow' : 'bg-amber-500/15 text-amber-300', "\">").concat(ic(cheat ? 'lock' : 'hourglass', 'w-12 h-12'), "</div>\n    <h1 class=\"text-3xl font-extrabold tracking-tight text-white sm:text-4xl\">").concat(cheat ? 'UJIAN TERKUNCI!' : 'WAKTU HABIS', "</h1>\n    <p class=\"mt-4 text-base leading-relaxed text-slate-200\">").concat(cheat ? 'Anda telah melebihi batas kecurangan yang diizinkan. Silakan hubungi proktor/pengawas ujian.' : 'Waktu ujian telah berakhir. Jawaban yang sudah Anda kirim lewat tombol Kirim pada formulir tersimpan. Jawaban yang belum dikirim tidak dapat diterima.', "</p>\n    ").concat(cheat ? "<div class=\"mt-5 inline-flex items-center gap-2 rounded-full bg-black/30 px-4 py-2 text-xs text-red-200\"><span class=\"pulse\" style=\"--c:#F87171\"></span> Menunggu proktor\u2026 halaman ini akan terbuka otomatis jika kunci dilepas</div>" : '', "\n    <div class=\"mt-8\"><button id=\"lockout-out\" class=\"btn btn-ghost\">").concat(ic('log-out', 'w-4 h-4'), " Keluar</button></div></div>");
+    el.innerHTML = "<div class=\"enter max-w-lg\"><div class=\"mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full ".concat(cheat ? 'bg-red-500/20 text-red-300 danger-glow' : 'bg-amber-500/15 text-amber-300', "\">").concat(ic(cheat ? 'lock' : 'hourglass', 'w-12 h-12'), "</div>\n    <h1 class=\"text-3xl font-extrabold tracking-tight text-white sm:text-4xl\">").concat(cheat ? 'UJIAN TERKUNCI!' : 'WAKTU HABIS', "</h1>\n    <p class=\"mt-4 text-base leading-relaxed text-slate-200\">").concat(cheat ? lockText() : 'Waktu ujian telah berakhir. Jawaban yang sudah Anda kirim lewat tombol Kirim pada formulir tersimpan. Jawaban yang belum dikirim tidak dapat diterima.', "</p>\n    ").concat(cheat ? lockInfoHtml() : '', "\n    <div class=\"mt-8\"><button id=\"lockout-out\" class=\"btn btn-ghost\">").concat(ic('log-out', 'w-4 h-4'), " Keluar</button></div></div>");
     $('#layer').appendChild(el);
     icons();
     $('#lockout-out').onclick = function () { return logout(true); };
+    if (cheat && X.unlockAt > 0) {
+        clearInterval(X.unlockTimer);
+        X.unlockTimer = setInterval(unlockTick, 1000);
+        unlockTick();
+    }
 }
 function resumeAfterUnlock() {
     return __awaiter(this, void 0, void 0, function () {
-        var r, e_13;
+        var r, e_15;
         var _a;
         return __generator(this, function (_b) {
             switch (_b.label) {
@@ -1638,7 +1805,7 @@ function resumeAfterUnlock() {
                     X.link = r.link || '';
                     return [3, 3];
                 case 2:
-                    e_13 = _b.sent();
+                    e_15 = _b.sent();
                     return [2];
                 case 3:
                     (_a = $('#lockout')) === null || _a === void 0 ? void 0 : _a.remove();
@@ -1647,7 +1814,7 @@ function resumeAfterUnlock() {
                     renderExam();
                     if (CONFIG.KEEP_AWAKE)
                         keepAwake(true);
-                    toast('Proktor membuka kunci ujian. Silakan lanjutkan.', 'ok', 5000);
+                    toast(/otomatis/i.test(X.lastNote || '') ? 'Kunci ujian dibuka otomatis. Silakan lanjutkan dan patuhi aturan ujian.' : 'Proktor membuka kunci ujian. Silakan lanjutkan.', 'ok', 5000);
                     if (!inFS())
                         showPause();
                     return [2];
@@ -1660,25 +1827,36 @@ function confirmFinish() {
     if (!X || X.state !== 'run')
         return;
     modal({ title: 'Akhiri ujian?', icon: 'flag', tone: 'red', body: 'Pastikan Anda sudah menekan tombol <b>Kirim</b> pada formulir. Setelah diakhiri, Anda tidak dapat masuk kembali.',
-        actions: [{ label: 'Kembali ke soal', cls: 'btn-ghost' }, { label: 'Ya, akhiri ujian', cls: 'btn-red', fn: function () { return __awaiter(_this, void 0, void 0, function () { var e_14; return __generator(this, function (_a) {
-                    switch (_a.label) {
-                        case 0:
-                            _a.trys.push([0, 2, , 3]);
-                            return [4, api('finishExam', { sessionId: X.sid })];
-                        case 1:
-                            _a.sent();
-                            return [3, 3];
-                        case 2:
-                            e_14 = _a.sent();
-                            toast(e_14.message, 'err');
-                            return [2];
-                        case 3:
-                            endExam();
-                            return [2];
-                    }
-                }); }); } }] });
+        actions: [{ label: 'Kembali ke soal', cls: 'btn-ghost' }, { label: 'Ya, akhiri ujian', cls: 'btn-red', fn: function () { return __awaiter(_this, void 0, void 0, function () {
+                    var queued, e_16;
+                    return __generator(this, function (_a) {
+                        switch (_a.label) {
+                            case 0:
+                                queued = false;
+                                _a.label = 1;
+                            case 1:
+                                _a.trys.push([1, 3, , 4]);
+                                return [4, api('finishExam', { sessionId: X.sid })];
+                            case 2:
+                                _a.sent();
+                                return [3, 4];
+                            case 3:
+                                e_16 = _a.sent();
+                                if (!(e_16 && e_16.net)) {
+                                    toast(e_16.message, 'err');
+                                    return [2];
+                                }
+                                outboxAdd('finishExam', { sessionId: X.sid });
+                                queued = true;
+                                return [3, 4];
+                            case 4:
+                                endExam(queued);
+                                return [2];
+                        }
+                    });
+                }); } }] });
 }
-function endExam() {
+function endExam(queued) {
     var _a, _b, _c;
     keepAwake(false);
     if (!X)
@@ -1695,10 +1873,12 @@ function endExam() {
     var el = document.createElement('div');
     el.id = 'lockout';
     el.className = 'pointer-events-auto fixed inset-0 z-[99] flex items-center justify-center bg-slate-950 p-6 text-center';
-    el.innerHTML = "<div class=\"enter max-w-md\"><div class=\"mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full bg-emerald-500/15 text-emerald-300\">".concat(ic('check-circle-2', 'w-12 h-12'), "</div>\n    <h1 class=\"text-3xl font-extrabold text-white\">Ujian selesai</h1><p class=\"mt-3 text-slate-300\">Terima kasih, ").concat(esc(S.user.nama), ". Pengerjaan Anda telah dicatat.</p>\n    <button id=\"lockout-out\" class=\"btn btn-green mt-8\">").concat(ic('log-out', 'w-4 h-4'), " Keluar</button></div>");
+    el.innerHTML = "<div class=\"enter max-w-md\"><div class=\"mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full bg-emerald-500/15 text-emerald-300\">".concat(ic('check-circle-2', 'w-12 h-12'), "</div>\n    <h1 class=\"text-3xl font-extrabold text-white\">Ujian selesai</h1><p class=\"mt-3 text-slate-300\">Terima kasih, ").concat(esc(S.user.nama), ". ").concat(queued ? 'Ujian Anda sudah diakhiri.' : 'Pengerjaan Anda telah dicatat.', "</p>").concat(queued ? '<p id="outstat" class="mt-3 rounded-lg bg-amber-500/15 p-3 text-sm text-amber-200">Koneksi bermasalah. Data akhir ujian tersimpan di perangkat dan akan dikirim otomatis. Jangan tutup halaman ini sampai muncul “Terkirim ✓”.</p>' : '', "\n    <button id=\"lockout-out\" class=\"btn btn-green mt-8\">").concat(ic('log-out', 'w-4 h-4'), " Keluar</button></div>");
     $('#layer').appendChild(el);
     icons();
     $('#lockout-out').onclick = function () { return logout(true); };
+    if (queued)
+        setTimeout(flushOutbox, 3000);
 }
 function timeUp() { showLockout('time'); }
 var A = { tab: 'exam', edit: null, filter: '', sessions: [], logs: [] };
@@ -1718,7 +1898,7 @@ function panelExam() {
     drawExamRows();
     icons();
     $('#cancel') && ($('#cancel').onclick = function () { A.edit = null; panelExam(); icons(); });
-    $('#rl').onclick = function () { return __awaiter(_this, void 0, void 0, function () { var _a, e_15; return __generator(this, function (_b) {
+    $('#rl').onclick = function () { return __awaiter(_this, void 0, void 0, function () { var _a, e_17; return __generator(this, function (_b) {
         switch (_b.label) {
             case 0:
                 _b.trys.push([0, 2, , 3]);
@@ -1731,8 +1911,8 @@ function panelExam() {
                 toast('Data dimuat ulang dari Google Sheets.', 'ok');
                 return [3, 3];
             case 2:
-                e_15 = _b.sent();
-                toast(e_15.message, 'err');
+                e_17 = _b.sent();
+                toast(e_17.message, 'err');
                 return [3, 3];
             case 3: return [2];
         }
@@ -1780,7 +1960,7 @@ function drawExamRows() {
     tb.querySelectorAll('[data-del]').forEach(function (b) { return b.onclick = function () {
         var ex = S.exams.find(function (e) { return e.id === b.dataset.del; });
         modal({ title: 'Hapus ujian?', icon: 'trash-2', tone: 'red', body: "\u201C".concat(esc(ex.name), "\u201D akan dihapus dari Google Sheets. Data sesi & log tetap tersimpan."),
-            actions: [{ label: 'Batal' }, { label: 'Hapus', cls: 'btn-red', fn: function () { return __awaiter(_this, void 0, void 0, function () { var _a, e_16; return __generator(this, function (_b) {
+            actions: [{ label: 'Batal' }, { label: 'Hapus', cls: 'btn-red', fn: function () { return __awaiter(_this, void 0, void 0, function () { var _a, e_18; return __generator(this, function (_b) {
                         switch (_b.label) {
                             case 0:
                                 _b.trys.push([0, 2, , 3]);
@@ -1793,8 +1973,8 @@ function drawExamRows() {
                                 toast('Ujian dihapus.', 'ok');
                                 return [3, 3];
                             case 2:
-                                e_16 = _b.sent();
-                                toast(e_16.message, 'err');
+                                e_18 = _b.sent();
+                                toast(e_18.message, 'err');
                                 return [3, 3];
                             case 3: return [2];
                         }
@@ -1819,7 +1999,7 @@ function panelMonitor() {
 }
 function loadMonitor() {
     return __awaiter(this, void 0, void 0, function () {
-        var r, e_17;
+        var r, e_19;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
@@ -1832,10 +2012,10 @@ function loadMonitor() {
                     drawMonitor();
                     return [3, 3];
                 case 2:
-                    e_17 = _a.sent();
+                    e_19 = _a.sent();
                     if (Date.now() - (A.errAt || 0) > 30000) {
                         A.errAt = Date.now();
-                        toast(e_17.message, 'err');
+                        toast(e_19.message, 'err');
                     }
                     return [3, 3];
                 case 3: return [2];
@@ -1864,7 +2044,7 @@ function drawMonitor() {
             mb.onclick = function () { A.limit += 100; drawMonitor(); };
     }
     tb.querySelectorAll('[data-op]').forEach(function (b) { return b.onclick = function () { return __awaiter(_this, void 0, void 0, function () {
-        var s, names, e_18;
+        var s, names, e_20;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
@@ -1883,8 +2063,8 @@ function drawMonitor() {
                     loadMonitor();
                     return [3, 4];
                 case 3:
-                    e_18 = _a.sent();
-                    toast(e_18.message, 'err');
+                    e_20 = _a.sent();
+                    toast(e_20.message, 'err');
                     return [3, 4];
                 case 4: return [2];
             }
@@ -1906,7 +2086,7 @@ function unlockModal(_a) {
         title: all ? 'Buka semua kunci?' : 'Buka kunci ' + nama + '?', icon: 'lock-open', tone: 'green',
         body: "<div class=\"mt-3 space-y-3\"><div><label class=\"lbl\">Tambah waktu (menit)</label><input id=\"u_extra\" type=\"number\" min=\"0\" max=\"240\" value=\"0\" class=\"input\"></div>\n      <label class=\"flex cursor-pointer items-start gap-2 text-sm\"><input id=\"u_reset\" type=\"checkbox\" checked class=\"mt-1 h-4 w-4 accent-emerald-500\"> Reset hitungan pelanggaran ke 0</label>\n      <p class=\"text-xs text-slate-400\">Jika tidak direset, siswa hanya punya 1 kesempatan lagi sebelum terkunci kembali. Jika sisa waktu siswa sudah habis, isi tambah waktu minimal 1 menit.</p></div>",
         actions: [{ label: 'Batal' }, { label: 'Buka kunci', cls: 'btn-green', fn: function () { return __awaiter(_this, void 0, void 0, function () {
-                    var extraMinutes, resetViolations, r, e_19;
+                    var extraMinutes, resetViolations, r, e_21;
                     return __generator(this, function (_a) {
                         switch (_a.label) {
                             case 0:
@@ -1921,8 +2101,8 @@ function unlockModal(_a) {
                                 loadMonitor();
                                 return [3, 4];
                             case 3:
-                                e_19 = _a.sent();
-                                toast(e_19.message, 'err', 6000);
+                                e_21 = _a.sent();
+                                toast(e_21.message, 'err', 6000);
                                 return [3, 4];
                             case 4: return [2];
                         }
@@ -1932,7 +2112,7 @@ function unlockModal(_a) {
 }
 function panelLog() {
     return __awaiter(this, void 0, void 0, function () {
-        var r, e_20;
+        var r, e_22;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
@@ -1948,8 +2128,8 @@ function panelLog() {
                         : "<tr><td colspan=\"5\" class=\"py-8 text-center text-slate-500\">Belum ada pelanggaran tercatat.</td></tr>";
                     return [3, 4];
                 case 3:
-                    e_20 = _a.sent();
-                    $('#lrows').innerHTML = "<tr><td colspan=\"5\" class=\"py-8 text-center text-red-300\">".concat(esc(e_20.message), "</td></tr>");
+                    e_22 = _a.sent();
+                    $('#lrows').innerHTML = "<tr><td colspan=\"5\" class=\"py-8 text-center text-red-300\">".concat(esc(e_22.message), "</td></tr>");
                     return [3, 4];
                 case 4: return [2];
             }
@@ -1958,7 +2138,7 @@ function panelLog() {
 }
 function mockApi(a, p) {
     return __awaiter(this, void 0, void 0, function () {
-        var K, db, save, now, students, tok, me, mk, st, expire, sess, adminExams, out, s, u, u, u_1, u_2, e_21, s, s_1, s_2, e, s, e, row_1, i, extra_1, reset_1, unlockOne_1, ok_1, sk_1, s;
+        var K, db, save, now, students, tok, me, mk, st, expire, sess, adminExams, out, s, u, u, u_1, u_2, e_23, s, s_1, s_2, e, s, e, row_1, i, extra_1, reset_1, unlockOne_1, ok_1, sk_1, s;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0: return [4, sleep(220)];
@@ -2017,19 +2197,19 @@ function mockApi(a, p) {
                             break;
                         }
                         case 'startExam': {
-                            u_2 = me(), e_21 = db.exams.find(function (x) { return x.id === p.examId; });
-                            if (!e_21 || e_21.status !== 'Aktif')
+                            u_2 = me(), e_23 = db.exams.find(function (x) { return x.id === p.examId; });
+                            if (!e_23 || e_23.status !== 'Aktif')
                                 throw new Error('Ujian sedang tidak aktif.');
-                            s = db.sessions.find(function (x) { return x.nomor === u_2.nomor && x.examId === e_21.id; });
+                            s = db.sessions.find(function (x) { return x.nomor === u_2.nomor && x.examId === e_23.id; });
                             if (!s) {
-                                s = { id: Math.random().toString(36).slice(2, 10), school: u_2.school, nomor: u_2.nomor, nama: u_2.nama, kelas: u_2.kelas, examId: e_21.id, examName: e_21.name, start: now, end: now + e_21.duration * 60000, violations: 0, status: 'Sedang Mengerjakan', last: now, note: 'Mulai' };
+                                s = { id: Math.random().toString(36).slice(2, 10), school: u_2.school, nomor: u_2.nomor, nama: u_2.nama, kelas: u_2.kelas, examId: e_23.id, examName: e_23.name, start: now, end: now + e_23.duration * 60000, violations: 0, status: 'Sedang Mengerjakan', last: now, note: 'Mulai' };
                                 db.sessions.push(s);
                             }
                             expire(s);
                             if (s.status === 'Selesai')
                                 throw new Error('Anda sudah menyelesaikan ujian ini.');
                             s.last = now;
-                            out = { session: st(s), exam: { id: e_21.id, name: e_21.name, school: e_21.school, duration: e_21.duration, max: e_21.max, link: s.status === 'Sedang Mengerjakan' ? e_21.link : undefined } };
+                            out = { session: st(s), exam: { id: e_23.id, name: e_23.name, school: e_23.school, duration: e_23.duration, max: e_23.max, link: s.status === 'Sedang Mengerjakan' ? e_23.link : undefined } };
                             break;
                         }
                         case 'heartbeat': {
@@ -2152,7 +2332,7 @@ function mockApi(a, p) {
                 if (ex_1) {
                     app.innerHTML = "<div class=\"grid min-h-screen place-items-center p-6 text-center\"><div class=\"glass glow enter max-w-md rounded-3xl p-8\"><div class=\"mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-amber-500/15 text-amber-300\">".concat(ic('rotate-cw', 'w-7 h-7'), "</div>\n        <h2 class=\"text-xl font-bold text-white\">Ujian sedang berlangsung</h2><p class=\"mt-2 text-sm text-slate-400\">Halaman dimuat ulang. Hal ini dicatat sebagai pelanggaran. Tekan lanjutkan untuk kembali ke ujian.</p>\n        <button id=\"cont\" class=\"btn btn-primary mt-6\">").concat(ic('play', 'w-4 h-4'), " Lanjutkan ujian</button></div></div>");
                     icons();
-                    $('#cont').onclick = function () { return __awaiter(_this, void 0, void 0, function () { var e_22; return __generator(this, function (_a) {
+                    $('#cont').onclick = function () { return __awaiter(_this, void 0, void 0, function () { var e_24; return __generator(this, function (_a) {
                         switch (_a.label) {
                             case 0:
                                 _a.trys.push([0, 2, , 3]);
@@ -2161,7 +2341,7 @@ function mockApi(a, p) {
                                 _a.sent();
                                 return [3, 3];
                             case 2:
-                                e_22 = _a.sent();
+                                e_24 = _a.sent();
                                 return [3, 3];
                             case 3:
                                 beginExam(ex_1, true);
@@ -2177,6 +2357,11 @@ function mockApi(a, p) {
         });
     });
 })();
+window.addEventListener('online', function () { flushOutbox().catch(function () { }); });
+setInterval(function () { if (outboxList().length)
+    flushOutbox().catch(function () { }); }, 15000);
+setTimeout(function () { if (outboxList().length)
+    flushOutbox().catch(function () { }); }, 4000);
 
 </script>
 <script>
