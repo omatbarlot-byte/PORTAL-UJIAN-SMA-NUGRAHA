@@ -1,817 +1,777 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="theme-color" content="#0E1830">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title> PORTAL UJIAN SMA NUGRAHA BANDUNG</title>
-<link rel="icon" type="image/png" href="logo.png">
-<link rel="apple-touch-icon" href="logo.png">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="CBT Nugraha">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
-<script>
-  tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'] } } } };
-</script>
-<style>
-  :root{ --ink:#0B1324; --ink2:#16213A; --indigo:#4F46E5; --green:#10B981; --red:#EF4444; }
-  html,body{height:100%}
-  body{font-family:'Plus Jakarta Sans',Inter,system-ui,sans-serif;background:var(--ink);color:#E6EBF5;overflow-x:hidden}
-  #app{min-height:100%}
-  body.in-exam{height:100dvh;overflow:hidden;overscroll-behavior:none}
-  body.in-exam #app{height:100dvh;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-  @media (max-height:500px){ body.in-exam header{padding-top:.25rem!important;padding-bottom:.25rem!important} }
-  /* latar: grid halus + pendar */
-  .bg-scene{position:fixed;inset:0;z-index:-1;background:
-    radial-gradient(1000px 560px at 12% -8%,rgba(99,102,241,.22),transparent 62%),
-    radial-gradient(800px 500px at 100% 8%,rgba(20,184,166,.13),transparent 60%),
-    radial-gradient(900px 520px at 85% 115%,rgba(56,189,248,.10),transparent 60%),
-    linear-gradient(180deg,#0E1830 0%,#0B1324 55%,#09101E 100%)}
-  body.photo:not(.sky) .bg-scene{background:
-    linear-gradient(180deg,rgba(14,24,48,.50) 0%,rgba(11,19,36,.66) 55%,rgba(9,16,30,.82) 100%),
-    url('gambar_sekolah.jpg') center 30%/cover no-repeat,#0B1324}
-  body.photo:not(.sky) .bg-scene::after{display:none}
-  .bg-scene::after{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(148,163,184,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.035) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 75%)}
-  .glass{background:rgba(22,33,58,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(148,163,184,.16)}
-  /* border pendar */
-  .glow{position:relative}
-  .glow::before{content:'';position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(135deg,var(--g1,#4F46E5),transparent 45%,var(--g2,#10B981));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.55;transition:opacity .3s;pointer-events:none}
-  .glow:hover::before{opacity:1}
-  .tilt{transform-style:preserve-3d;transition:transform .15s ease-out,box-shadow .3s}
-  .tilt:hover{box-shadow:0 30px 80px -20px var(--shadow,rgba(79,70,229,.5))}
-  /* tombol + ripple */
-  .btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;font-weight:700;border-radius:.85rem;padding:.8rem 1.25rem;transition:transform .15s,filter .2s,background .2s;cursor:pointer;user-select:none}
-  .btn:hover{filter:brightness(1.1)} .btn:active{transform:scale(.98)}
-  .btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
-  .btn-primary{background:var(--indigo);color:#fff;box-shadow:0 8px 28px -10px rgba(79,70,229,.8)}
-  .btn-green{background:var(--green);color:#052e22;box-shadow:0 8px 28px -10px rgba(16,185,129,.7)}
-  .btn-red{background:var(--red);color:#fff;box-shadow:0 8px 28px -10px rgba(239,68,68,.7)}
-  .btn-ghost{background:rgba(148,163,184,.12);color:#E2E8F0}
-  .ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);transform:scale(0);animation:rip .6s linear;pointer-events:none}
-  @keyframes rip{to{transform:scale(4);opacity:0}}
-  .input{width:100%;background:rgba(11,19,36,.65);border:1px solid rgba(148,163,184,.25);border-radius:.8rem;padding:.75rem 1rem;color:#F1F5F9;outline:none;transition:border-color .2s,box-shadow .2s}
-  .input:focus{border-color:var(--indigo);box-shadow:0 0 0 3px rgba(79,70,229,.3)}
-  .input[readonly]{opacity:.7}
-  select.input option{background:#0B1324}
-  label.lbl{display:block;font-size:.8rem;font-weight:600;color:#94A3B8;margin-bottom:.35rem}
-  /* status */
-  .pulse{position:relative;display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:var(--c,#10B981)}
-  .pulse::after{content:'';position:absolute;inset:0;border-radius:50%;background:var(--c,#10B981);animation:ping 1.6s cubic-bezier(0,0,.2,1) infinite}
-  @keyframes ping{75%,100%{transform:scale(2.8);opacity:0}}
-  .blink-red{animation:blink 1s steps(2,start) infinite;color:#fff;background:var(--red)!important}
-  @keyframes blink{50%{opacity:.35}}
-  .blink-soft{animation:softblink 1s ease-in-out infinite}
-  @keyframes softblink{50%{opacity:.7}}
-  .shake{animation:shake .5s}
-  @keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
-  .enter{animation:enter .45s cubic-bezier(.2,.8,.2,1) both}
-  @keyframes enter{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
-  .modal-in{animation:modal .25s cubic-bezier(.2,.9,.3,1.2) both}
-  @keyframes modal{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
-  .spin{animation:spin .8s linear infinite} @keyframes spin{to{transform:rotate(360deg)}}
-  .danger-glow{box-shadow:0 0 0 1px rgba(239,68,68,.6),0 0 60px -5px rgba(239,68,68,.55)}
-  /* tabel */
-  table.tbl{width:100%;border-collapse:collapse;font-size:.85rem}
-  .tbl th{text-align:left;font-weight:600;color:#94A3B8;padding:.65rem .75rem;border-bottom:1px solid rgba(148,163,184,.18);white-space:nowrap}
-  .tbl td{padding:.65rem .75rem;border-bottom:1px solid rgba(148,163,184,.08);vertical-align:middle}
-  .tbl tr:hover td{background:rgba(148,163,184,.05)}
-  .badge{display:inline-flex;align-items:center;gap:.35rem;padding:.2rem .6rem;border-radius:999px;font-size:.72rem;font-weight:700}
-  .b-green{background:rgba(16,185,129,.15);color:#34D399} .b-red{background:rgba(239,68,68,.15);color:#F87171}
-  .b-slate{background:rgba(148,163,184,.15);color:#CBD5E1} .b-indigo{background:rgba(79,70,229,.2);color:#A5B4FC}
-  .noselect{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-  ::-webkit-scrollbar{width:10px;height:10px} ::-webkit-scrollbar-thumb{background:#2B3A57;border-radius:8px}
-  .dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%}
-  @media (max-width:640px),(pointer:coarse){
-    .glass{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-    .bg-scene::after{display:none}
-    .tilt:hover{box-shadow:none}
-  }
-  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CBT Informatika SMA Nugraha</title>
+  <link rel="icon" type="image/png" href="icon-512-maskable_2.png" />
+  <link rel="apple-touch-icon" href="icon-512-maskable_2.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #050816;
+      color: #e2e8f0;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    body.in-exam { overflow: hidden; user-select: none; -webkit-user-select: none; }
 
-  /* =================== TEMA BIRU LANGIT (default) ===================
-     Aktif jika CONFIG.THEME = 'sky'.
-     Aturan hanya berlaku di #app; modal/peringatan/lockout tetap gelap agar mencolok. */
-  body.sky{background:#D6EBFA;color:#1E3A56}
-  body.sky .bg-scene{background:
-    radial-gradient(1000px 560px at 10% -10%,rgba(255,255,255,.95),transparent 62%),
-    radial-gradient(800px 520px at 100% 0%,rgba(147,210,250,.65),transparent 60%),
-    radial-gradient(900px 520px at 85% 115%,rgba(186,230,253,.8),transparent 60%),
-    linear-gradient(180deg,#CBE6F9 0%,#E1F1FC 55%,#D3E9F8 100%)}
-  body.sky.photo .bg-scene{background:
-    linear-gradient(180deg,rgba(226,242,253,.72) 0%,rgba(214,235,250,.78) 55%,rgba(203,230,249,.86) 100%),
-    url('gambar_sekolah.jpg') center 30%/cover no-repeat,
-    linear-gradient(180deg,#CBE6F9 0%,#E1F1FC 55%,#D3E9F8 100%)}
-  body.sky .bg-scene::after{background-image:linear-gradient(rgba(37,99,235,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(37,99,235,.06) 1px,transparent 1px)}
-  body.sky.photo .bg-scene::after{display:none}
-  body.sky #app .glass{background:rgba(255,255,255,.80);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(59,130,246,.2);box-shadow:0 10px 40px -18px rgba(30,64,120,.35)}
-  body.sky #app .glow::before{opacity:.45}
-  body.sky #app .tilt:hover{box-shadow:0 30px 70px -25px rgba(37,99,235,.45)}
-  /* teks */
-  body.sky #app .text-white,body.sky #app .hover\:text-white:hover{color:#10304F}
-  body.sky #app .text-slate-200{color:#1E3A56}
-  body.sky #app .text-slate-300{color:#2D4C6D}
-  body.sky #app .text-slate-400{color:#506C88}
-  body.sky #app .text-slate-500{color:#6A8299}
-  body.sky #app .text-indigo-300,body.sky #app .text-indigo-100{color:#4338CA}
-  body.sky #app .text-emerald-300,body.sky #app .text-emerald-100{color:#047857}
-  body.sky #app .text-red-300,body.sky #app .text-red-200,body.sky #app .text-red-100{color:#B91C1C}
-  body.sky #app .text-amber-300,body.sky #app .text-amber-200,body.sky #app .text-amber-100{color:#92400E}
-  body.sky #app .bg-indigo-600.text-white,body.sky #app .bg-indigo-600 .text-white{color:#fff}
-  body.sky #app code{color:#92400E}
-  /* permukaan */
-  body.sky #app .bg-slate-900\/50{background:rgba(255,255,255,.7)}
-  body.sky #app .hover\:bg-slate-800\/60:hover{background:rgba(219,234,254,.9)}
-  body.sky #app .bg-slate-800{background:rgba(30,64,120,.09)}
-  body.sky #app .border-slate-700\/70,body.sky #app .border-slate-700\/50,body.sky #app .border-slate-600{border-color:rgba(59,130,246,.25)}
-  body.sky #app .bg-\[\#0B1324\]{background:#EAF4FD}
-  body.sky #app .bg-\[\#101A30\]\/95{background:rgba(255,255,255,.88)}
-  body.sky #app .bg-indigo-500\/20,body.sky #app .bg-indigo-500\/15{background:rgba(79,70,229,.12)}
-  body.sky #app .bg-emerald-500\/20,body.sky #app .bg-emerald-500\/15{background:rgba(16,185,129,.14)}
-  body.sky #app .bg-amber-500\/10,body.sky #app .bg-amber-500\/15{background:rgba(245,158,11,.14)}
-  body.sky #app .bg-red-500\/10,body.sky #app .bg-red-500\/20{background:rgba(239,68,68,.1)}
-  body.sky #app .border-red-500\/40{border-color:rgba(239,68,68,.45)}
-  body.sky #app .border-amber-500\/40{border-color:rgba(217,119,6,.45)}
-  /* form */
-  body.sky #app .input{background:rgba(255,255,255,.95);border:1px solid rgba(59,130,246,.3);color:#10304F}
-  body.sky #app .input::placeholder{color:#8AA0B5}
-  body.sky #app .input:focus{border-color:#4F46E5;box-shadow:0 0 0 3px rgba(79,70,229,.2)}
-  body.sky select.input option{background:#fff;color:#10304F}
-  body.sky label.lbl{color:#46627E}
-  /* tombol & lencana */
-  body.sky #app .btn-ghost{background:rgba(30,64,120,.08);color:#1E3A56}
-  body.sky #app .btn-ghost.text-red-300{color:#B91C1C}
-  body.sky #app .b-green{background:rgba(16,185,129,.16);color:#047857}
-  body.sky #app .b-red{background:rgba(239,68,68,.14);color:#B91C1C}
-  body.sky #app .b-slate{background:rgba(71,85,105,.12);color:#475569}
-  body.sky #app .b-indigo{background:rgba(79,70,229,.14);color:#4338CA}
-  body.sky #app .blink-red{color:#fff}
-  /* tabel */
-  body.sky #app .tbl th{color:#46627E;border-bottom-color:rgba(59,130,246,.25)}
-  body.sky #app .tbl td{border-bottom-color:rgba(59,130,246,.12)}
-  body.sky #app .tbl tr:hover td{background:rgba(59,130,246,.06)}
-  body.sky ::-webkit-scrollbar-thumb{background:#9CC4E8}
-</style>
+    /* Ambient animated aurora background */
+    .aurora-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 0%, #11183b 0%, #050816 70%);
+    }
+    .orb {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(90px);
+      opacity: 0.32;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 42vw; height: 42vw; top: -12%; left: -8%; background: #4f46e5; }
+    .orb-2 { width: 36vw; height: 36vw; bottom: -10%; right: -6%; background: #0ea5e9; animation-delay: -6s; animation-duration: 22s; }
+    .orb-3 { width: 28vw; height: 28vw; top: 40%; left: 38%; background: #7c3aed; opacity: 0.16; animation-delay: -11s; animation-duration: 26s; }
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(4vw, 3vh) scale(1.12); }
+    }
+
+    /* Subtle grid overlay */
+    .grid-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image: linear-gradient(rgba(148,163,184,0.035) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(148,163,184,0.035) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(circle at center, black 35%, transparent 90%);
+    }
+
+    /* Cards & Glassmorphism 2.0 */
+    .glass {
+      background: linear-gradient(180deg, rgba(22, 31, 56, 0.72) 0%, rgba(12, 18, 36, 0.78) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .glow {
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 24px 60px -24px rgba(79, 70, 229, 0.38);
+    }
+    .card-lift {
+      transition: transform 0.28s var(--ease-out), border-color 0.25s ease, box-shadow 0.28s ease, background 0.25s ease;
+    }
+    .card-lift:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: rgba(129, 140, 248, 0.45);
+      box-shadow: 0 18px 36px -18px rgba(79, 70, 229, 0.45);
+    }
+
+    /* Entrance animations */
+    .enter { animation: enterUp 0.5s var(--ease-out) both; }
+    .enter-delay-1 { animation: enterUp 0.55s var(--ease-out) 0.06s both; }
+    .enter-delay-2 { animation: enterUp 0.55s var(--ease-out) 0.12s both; }
+    @keyframes enterUp {
+      from { opacity: 0; transform: translateY(16px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-pop { animation: modalPop 0.32s var(--ease-spring) both; }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.92) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .toast-in { animation: toastIn 0.36s var(--ease-out) both; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(24px) scale(0.96); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+
+    /* Form Controls */
+    .input {
+      width: 100%;
+      border-radius: 0.95rem;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(5, 10, 24, 0.72);
+      padding: 0.76rem 1rem;
+      color: #f8fafc;
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+    .input:hover:not([readonly]) { border-color: rgba(148, 163, 184, 0.36); }
+    .input:focus {
+      border-color: #818cf8;
+      background: rgba(7, 13, 32, 0.9);
+      box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.22);
+    }
+    .input[readonly] { opacity: 0.7; cursor: not-allowed; }
+    .lbl { display: block; margin-bottom: 0.4rem; font-size: 0.78rem; font-weight: 600; color: #a5b4fc; letter-spacing: 0.01em; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      border-radius: 0.95rem; padding: 0.72rem 1.15rem; font-weight: 700; font-size: 0.9rem;
+      cursor: pointer; border: 1px solid transparent;
+      transition: transform 0.18s var(--ease-spring), box-shadow 0.22s ease, filter 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #4f46e5 0%, #6366f1 60%, #7c3aed 100%);
+      color: #fff;
+      box-shadow: 0 12px 28px -10px rgba(99, 102, 241, 0.85);
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 16px 32px -10px rgba(99, 102, 241, 0.95); }
+    .btn-green {
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      color: #fff;
+      box-shadow: 0 12px 28px -10px rgba(16, 185, 129, 0.75);
+    }
+    .btn-green:hover:not(:disabled) { filter: brightness(1.07); }
+    .btn-red {
+      background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+      color: #fff;
+      box-shadow: 0 10px 24px -10px rgba(239, 68, 68, 0.75);
+    }
+    .btn-ghost {
+      background: rgba(148, 163, 184, 0.08);
+      border-color: rgba(148, 163, 184, 0.16);
+      color: #e2e8f0;
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(148, 163, 184, 0.17); border-color: rgba(148, 163, 184, 0.28); }
+
+    /* Badges & Status */
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.32rem;
+      border-radius: 999px; padding: 0.24rem 0.68rem; font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .b-indigo { background: rgba(99,102,241,.18); color: #c7d2fe; border: 1px solid rgba(129,140,248,.32); }
+    .b-green { background: rgba(16,185,129,.18); color: #6ee7b7; border: 1px solid rgba(52,211,153,.32); }
+    .b-red { background: rgba(239,68,68,.18); color: #fca5a5; border: 1px solid rgba(248,113,113,.32); }
+    .b-slate { background: rgba(148,163,184,.14); color: #cbd5e1; border: 1px solid rgba(148,163,184,.2); }
+
+    .pulse {
+      width: 8px; height: 8px; border-radius: 999px; background: #10b981;
+      box-shadow: 0 0 0 0 rgba(16,185,129,.7);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16,185,129,.65); }
+      70% { box-shadow: 0 0 0 9px rgba(16,185,129,0); }
+      100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+    }
+    .dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; }
+    .spin { animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Tables */
+    .tbl { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .tbl th {
+      text-align: left; padding: 0.78rem 0.7rem; font-size: 0.71rem; text-transform: uppercase;
+      letter-spacing: 0.05em; color: #94a3b8; border-bottom: 1px solid rgba(148,163,184,.16);
+      white-space: nowrap;
+    }
+    .tbl td {
+      padding: 0.82rem 0.7rem; border-bottom: 1px solid rgba(148,163,184,.08); vertical-align: middle;
+      transition: background 0.18s ease;
+    }
+    .tbl tbody tr:hover td { background: rgba(99, 102, 241, 0.06); }
+    .tbl tr:last-child td { border-bottom: none; }
+
+    /* Tabs */
+    .tab {
+      padding: 0.58rem 1rem; border-radius: 0.85rem; font-size: 0.84rem; font-weight: 700;
+      color: #94a3b8; cursor: pointer; display: inline-flex; align-items: center; gap: 0.45rem;
+      border: 1px solid transparent; transition: all 0.22s var(--ease-out);
+    }
+    .tab.active {
+      background: linear-gradient(135deg, rgba(79,70,229,0.28), rgba(99,102,241,0.18));
+      color: #fff; border-color: rgba(129,140,248,.42);
+      box-shadow: 0 8px 20px -12px rgba(99,102,241,0.9);
+    }
+    .tab:not(.active):hover { background: rgba(148,163,184,.09); color: #e2e8f0; }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(129, 140, 248, 0.65); }
+  </style>
 </head>
 <body>
-<div class="bg-scene"></div>
-<div id="app"></div>
-<div id="toasts" class="fixed top-4 right-4 z-[90] flex flex-col gap-2 pointer-events-none"></div>
-<div id="layer" class="fixed inset-0 z-[80] pointer-events-none"></div>
+  <div class="aurora-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="grid-overlay"></div>
+
+  <div id="app"></div>
+  <div id="toasts" class="fixed right-4 top-4 z-[9999] flex flex-col gap-2.5"></div>
+  <div id="modals"></div>
 
 <script>
-/* =====================================================================
-   KONFIGURASI
-   ===================================================================== */
 const CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbzReaRgHKd7GXCvmsd3Fjj20x9x301cwl7jUlJ8wAp0jqvCIMqp-pk6bMA6SmscGSsw/exec',            // <-- tempel URL Web App Apps Script (…/exec). Kosong = MODE DEMO (data lokal)
-  HEARTBEAT_MS: 45000,    // sinkron status ujian ke server (dijarangkan + diacak agar 500 siswa tidak serentak)
-  LOCKED_POLL_MS: 15000,  // saat terkunci: cek apakah proktor membuka kunci
-  MONITOR_MS: 10000,      // refresh monitoring admin
-  THEME: 'dark',          // 'dark' = biru malam lembut | 'sky' = biru langit terang
-  BG_PHOTO: true,         // true = tampilkan foto sekolah (gambar_sekolah.jpg) sebagai latar
-  AI_GUARD: true,         // pantau fokus, ekstensi/asisten AI, PiP, split-screen
-  BLOCK_MULTI_SCREEN: true, // tolak mulai ujian jika terdeteksi lebih dari satu layar (Chrome/Edge)
-  MOBILE: {
-    IOS_FULLSCREEN: 'wajib',  // iPhone/iPad: Safari tidak punya layar penuh, satu-satunya cara = pasang ke Layar Utama. 'wajib' | 'disarankan'
-    FULLSCREEN: 'disarankan', // HP/tablet tanpa layar penuh: 'disarankan' = boleh lanjut | 'wajib' = harus dipasang ke Layar Utama (PWA) dulu
-    ORIENTATION: 'any'        // kunci orientasi saat ujian: 'any' | 'portrait' (tegak) | 'landscape' (mendatar) - hanya Android/Chrome
-  },
-  SUBMIT_GRACE_SEC: 90,   // waktu tambahan setelah timer habis untuk menekan KIRIM pada formulir (harus lebih kecil dari GRACE_MS di Code.gs = 120 dtk). 0 = langsung terkunci
-  WARN_MINUTES: [5, 1],   // peringatan 'segera tekan Kirim' pada sisa waktu (menit)
-  KEEP_AWAKE: true,       // cegah layar mati/redup saat ujian (Wake Lock)
-  ALLOW_MOBILE: true      // true = HP/tablet boleh ujian (tanpa layar penuh jika tidak didukung). false = wajib laptop/PC
+  API_URL: 'https://script.google.com/macros/s/AKfycbzLrIuj4QBqjmTt_5pZkEWgvUo8hd7JRlpSFd7WjaYmFTWSneLXU5jTuZlMMhxtxxQw/exec',
+  SCHOOL_TITLE: 'SMA NUGRAHA BANDUNG',
+  LOGO_URL: 'icon-512-maskable_2.png',
+  HEARTBEAT_MS: 20000,
+  MONITOR_MS: 8000,
+  SUBMIT_GRACE_SEC: 60
 };
 
-document.body.classList.toggle('sky', CONFIG.THEME === 'sky');
-document.body.classList.toggle('photo', !!CONFIG.BG_PHOTO);
-
-/* =====================================================================
-   UTIL
-   ===================================================================== */
-const $ = (s, r = document) => r.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const fmtTime = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); };
-const fmtClock = ms => ms ? new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-';
-const FSE = document.documentElement;
-const FS_OK = !!(FSE.requestFullscreen || FSE.webkitRequestFullscreen);
-const MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform));
-const inFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-const reqFS = () => { try { const f = FSE.requestFullscreen || FSE.webkitRequestFullscreen; if (!f) return Promise.reject(new Error('nofs')); const r = f.call(FSE, { navigationUI: 'hide' }); return r && r.then ? r : Promise.resolve(); } catch (e) { return Promise.reject(e); } };
-const exitFS = () => { try { const f = document.exitFullscreen || document.webkitExitFullscreen; const r = f && f.call(document); return r && r.catch ? r : Promise.resolve(); } catch (e) { return Promise.resolve(); } };
-const isStandalone = () => { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch (e) { return false; } };
-const fsPolicy = () => ((IS_IOS ? CONFIG.MOBILE.IOS_FULLSCREEN : CONFIG.MOBILE.FULLSCREEN) || 'disarankan');
-const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform));
-function lockOrientation() { const o = CONFIG.MOBILE && CONFIG.MOBILE.ORIENTATION; if (MOBILE && o && o !== 'any' && screen.orientation && screen.orientation.lock) screen.orientation.lock(o).catch(() => {}); }
-let wakeLock = null;
-async function keepAwake(on) {
-  try {
-    if (on) { if (navigator.wakeLock && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } }
-    else if (wakeLock) { await wakeLock.release(); wakeLock = null; }
-  } catch (e) { wakeLock = null; }
-}
-let installEvt = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; const b = document.getElementById('pwa'); if (b) b.classList.remove('hidden'); });
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-const icons = () => window.lucide && lucide.createIcons();
-const ic = (n, c = 'w-4 h-4') => `<i data-lucide="${n}" class="${c}"></i>`;
-
-document.addEventListener('click', e => {           // ripple
-  const b = e.target.closest('.btn'); if (!b || b.disabled) return;
-  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height), s = document.createElement('span');
-  s.className = 'ripple'; s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
-  b.appendChild(s); setTimeout(() => s.remove(), 650);
-});
-
-function toast(msg, type = 'info', ms = 3500) {
-  const c = { info: 'border-indigo-500/60 text-indigo-100', ok: 'border-emerald-500/60 text-emerald-100', err: 'border-red-500/70 text-red-100' }[type];
-  const i = { info: 'info', ok: 'check-circle-2', err: 'alert-triangle' }[type];
-  const el = document.createElement('div');
-  el.className = `glass enter pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm max-w-sm shadow-2xl ${c}`;
-  el.innerHTML = `${ic(i, 'w-5 h-5 shrink-0 mt-0.5')}<div>${esc(msg)}</div>`;
-  $('#toasts').appendChild(el); icons(); setTimeout(() => el.remove(), ms);
-}
-
-/** Modal generik. actions: [{label, cls, fn}] */
-function modal({ title, body, icon = 'info', tone = 'indigo', actions = [], danger = false }) {
-  const ov = document.createElement('div');
-  ov.className = 'fixed inset-0 z-[85] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm pointer-events-auto';
-  const col = { indigo: 'text-indigo-300 bg-indigo-500/15', red: 'text-red-300 bg-red-500/15', green: 'text-emerald-300 bg-emerald-500/15' }[tone];
-  ov.innerHTML = `<div class="glass glow modal-in w-full max-w-md rounded-2xl p-6 ${danger ? 'danger-glow shake' : ''}" style="${danger ? '--g1:#EF4444;--g2:#EF4444' : ''}">
-    <div class="flex items-start gap-4"><div class="grid h-12 w-12 shrink-0 place-items-center rounded-xl ${col}">${ic(icon, 'w-6 h-6')}</div>
-    <div class="min-w-0"><h3 class="text-lg font-bold text-white">${esc(title)}</h3><div class="mt-1 text-sm leading-relaxed text-slate-300">${body}</div></div></div>
-    <div class="mt-6 flex flex-wrap justify-end gap-2" data-acts></div></div>`;
-  const close = () => ov.remove();
-  actions.forEach(a => {
-    const b = document.createElement('button'); b.className = 'btn ' + (a.cls || 'btn-ghost'); b.textContent = a.label;
-    b.onclick = () => { if (a.fn) a.fn(); close(); }; $('[data-acts]', ov).appendChild(b);
-  });
-  ($('#layer')).appendChild(ov); icons(); return close;
-}
-
-/* =====================================================================
-   API  (Google Apps Script)  +  MODE DEMO
-   ===================================================================== */
-const S = { view: 'gate', token: null, user: null, role: null, schools: [], exams: [], online: true };
-const timers = [];
-const clearTimers = () => { while (timers.length) clearInterval(timers.pop()); };
-
-const RETRY_OK = { getSchools: 3, loginSiswa: 3, loginAdmin: 3, getExams: 3, startExam: 4, heartbeat: 2, finishExam: 3, getMonitor: 1 };
-let busyToastAt = 0;
-async function api(action, payload = {}) {
-  if (!CONFIG.API_URL) return mockApi(action, payload);
-  const maxTry = (RETRY_OK[action] || 0) + 1;
-  let lastErr;
-  for (let i = 0; i < maxTry; i++) {
-    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 25000);
-    try {
-      const res = await fetch(CONFIG.API_URL, {
-        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // text/plain => tanpa preflight CORS
-        body: JSON.stringify({ action, token: S.token, ...payload }), signal: ctl.signal
-      });
-      const txt = await res.text(); clearTimeout(to);
-      let data; try { data = JSON.parse(txt); } catch (e) { throw Object.assign(new Error('Server sedang sibuk.'), { retry: true }); }   // halaman error HTML dari Google = server padat
-      if (!data.ok) { if (/login ulang|Token tidak ada/i.test(data.error || '')) forceLogout('Sesi login berakhir.'); throw new Error(data.error || 'Terjadi kesalahan.'); }
-      return data;
-    } catch (e) {
-      clearTimeout(to); lastErr = e;
-      const transient = e.retry || e.name === 'AbortError' || e instanceof TypeError || /sibuk|timeout|too many|terlalu banyak.*server|Service invoked|Spreadsheets/i.test(e.message || '');
-      if (!transient || i === maxTry - 1) break;
-      if (action !== 'heartbeat' && Date.now() - busyToastAt > 6000) { busyToastAt = Date.now(); toast('Server sedang padat, mencoba lagi…', 'info', 3000); }
-      await sleep(Math.min(9000, 700 * 2 ** i) + Math.random() * 900);         // backoff eksponensial + acak
-    }
-  }
-  if (lastErr && (lastErr.name === 'AbortError' || lastErr instanceof TypeError)) throw new Error('Koneksi ke server lambat atau terputus. Coba lagi sebentar.');
-  throw lastErr;
-}
-
-function saveAuth() { sessionStorage.setItem('cbt_auth', JSON.stringify({ token: S.token, user: S.user, role: S.role })); }
-function logout(silent) {
-  cleanupExam(); clearTimers(); sessionStorage.clear();
-  S.token = S.user = S.role = null; document.body.classList.remove('in-exam');
-  if (inFS()) exitFS().catch(() => {});
-  $('#layer').innerHTML = ''; go('gate'); if (!silent) toast('Anda telah keluar.', 'ok');
-}
-function forceLogout(msg) { logout(true); toast(msg, 'err'); }
-
-/* =====================================================================
-   ROUTER
-   ===================================================================== */
-const app = $('#app');
-function go(view) { clearTimers(); S.view = view; ({ gate: viewGate, siswaLogin: viewSiswaLogin, adminLogin: viewAdminLogin, siswaDash: viewSiswaDash, admin: viewAdmin })[view](); icons(); }
-
-function brand(sub = '') {
-  return `<div class="flex items-center gap-3"><div class="grid h-11 w-11 place-items-center rounded-xl bg-indigo-600 shadow-lg shadow-indigo-600/40">${ic('shield-check', 'w-6 h-6 text-white')}</div>
-  <div><div class="text-base font-extrabold leading-tight tracking-tight text-white">SMA NUGRAHA BANDUNG</div><div class="text-xs font-semibold text-slate-400">SMA NUGRAHA BANDUNG${sub ? ' · ' + sub : ''}</div></div></div>`;
-}
-function demoBanner() { return CONFIG.API_URL ? '' : `<div class="mx-auto mb-4 max-w-md rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-center text-xs text-amber-200">MODE DEMO — data lokal. Siswa: <b>1001</b> / <b>123456</b> · Admin: <b>admin</b> / <b>admin</b>. Isi <code>CONFIG.API_URL</code> untuk terhubung ke Google Sheets.</div>`; }
-
-/* =====================================================================
-   A. GATE
-   ===================================================================== */
-function viewGate() {
-  document.body.classList.remove('in-exam');
-  app.innerHTML = `<div class="mx-auto flex min-h-screen max-w-5xl flex-col justify-center px-5 py-10">
-    <div class="enter mb-10 flex flex-col items-center text-center">
-      <img src="logo.png" alt="Logo SMA NUGRAHA BANDUNG" class="block mx-auto w-40 sm:w-60 h-auto">
-      <h1 class="mt-5 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">SMA NUGRAHA BANDUNG</h1>
-      <p class="mt-1 text-lg font-semibold text-indigo-300"> </p>
-      <p class="mt-3 max-w-md text-sm text-slate-400">Pilih portal untuk masuk. Ujian berjalan dalam mode layar penuh dan diawasi sistem.</p>
-    </div>
-    ${demoBanner()}
-    ${(IS_IOS && !isStandalone()) ? `<div class="mx-auto mb-6 flex max-w-2xl items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">${ic('smartphone', 'w-5 h-5 shrink-0 mt-0.5')}<div><b>iPhone/iPad:</b> Safari tidak mendukung layar penuh. Ketuk ikon <b>Bagikan</b> lalu <b>Tambah ke Layar Utama</b>, kemudian buka aplikasi dari ikon tersebut.</div></div>` : ''}
-    <div class="grid gap-6 sm:grid-cols-2" style="perspective:1000px">
-      <button data-go="siswaLogin" class="glass glow tilt group rounded-3xl p-8 text-left" style="--shadow:rgba(79,70,229,.5)">
-        <div class="mb-6 grid h-14 w-14 place-items-center rounded-2xl bg-indigo-500/20 text-indigo-300 transition group-hover:scale-110">${ic('graduation-cap', 'w-7 h-7')}</div>
-        <h2 class="text-2xl font-bold text-white">Portal Siswa</h2>
-        <p class="mt-2 text-sm text-slate-400">Masuk dengan nomor peserta untuk mengerjakan ujian.</p>
-        <div class="mt-6 flex items-center gap-2 text-sm font-semibold text-indigo-300">Masuk sebagai siswa ${ic('arrow-right', 'w-4 h-4 transition group-hover:translate-x-1')}</div>
-      </button>
-      <button data-go="adminLogin" class="glass glow tilt group rounded-3xl p-8 text-left" style="--g1:#10B981;--g2:#4F46E5;--shadow:rgba(16,185,129,.4)">
-        <div class="mb-6 grid h-14 w-14 place-items-center rounded-2xl bg-emerald-500/20 text-emerald-300 transition group-hover:scale-110">${ic('layout-dashboard', 'w-7 h-7')}</div>
-        <h2 class="text-2xl font-bold text-white">Portal Guru / Admin</h2>
-        <p class="mt-2 text-sm text-slate-400">Atur ujian, pantau peserta, dan buka kunci secara langsung.</p>
-        <div class="mt-6 flex items-center gap-2 text-sm font-semibold text-emerald-300">Masuk sebagai guru ${ic('arrow-right', 'w-4 h-4 transition group-hover:translate-x-1')}</div>
-      </button>
-    </div></div>`;
-  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
-  app.querySelectorAll('.tilt').forEach(el => {            // efek 3D
-    el.onmousemove = e => { const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; el.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 10}deg) translateZ(6px)`; };
-    el.onmouseleave = () => el.style.transform = '';
-  });
-}
-
-/* =====================================================================
-   B. LOGIN
-   ===================================================================== */
-function loginShell(title, sub, inner) {
-  return `<div class="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-10">
-    <button id="back" class="mb-6 flex w-fit items-center gap-2 text-sm text-slate-400 hover:text-white">${ic('arrow-left', 'w-4 h-4')} Kembali</button>
-    ${demoBanner()}
-    <div class="glass glow enter rounded-3xl p-7">
-      <div class="mb-6">${brand()}</div>
-      <h2 class="text-xl font-bold text-white">${title}</h2><p class="mb-5 mt-1 text-sm text-slate-400">${sub}</p>
-      <div id="err" class="mb-4 hidden items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"></div>
-      ${inner}</div></div>`;
-}
-function setErr(m) { const e = $('#err'); if (!e) return; e.classList.toggle('hidden', !m); e.classList.toggle('flex', !!m); e.innerHTML = m ? ic('alert-circle', 'w-4 h-4 mt-0.5 shrink-0') + `<span>${esc(m)}</span>` : ''; icons(); }
-function busy(btn, on, label) { btn.disabled = on; btn.innerHTML = on ? `${ic('loader-2', 'w-4 h-4 spin')} Memeriksa…` : label; icons(); }
-const pwField = id => `<div class="relative"><input id="${id}" type="password" class="input pr-11" autocomplete="current-password" placeholder="••••••••"><button type="button" data-eye="${id}" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white">${ic('eye', 'w-4 h-4')}</button></div>`;
-function bindEye() { app.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const i = $('#' + b.dataset.eye); i.type = i.type === 'password' ? 'text' : 'password'; }); }
-
-function schoolAsText() { const el = $('#school'); if (el && el.tagName === 'SELECT') el.outerHTML = '<input id="school" class="input" placeholder="Ketik nama sekolah persis seperti di sheet">'; }
-
-async function viewSiswaLogin() {
-  app.innerHTML = loginShell('Login Siswa', 'Pilih sekolah lalu masukkan nomor peserta dan password.', `
-    <form id="f" class="space-y-4">
-      <div><label class="lbl">Nama sekolah</label><select id="school" class="input"><option>Memuat daftar sekolah…</option></select></div>
-      <div><label class="lbl">Nomor peserta</label><input id="nomor" class="input" inputmode="numeric" autocomplete="username" placeholder="mis. 1001"></div>
-      <div><label class="lbl">Password</label>${pwField('pass')}</div>
-      <button class="btn btn-primary w-full" id="go">Masuk</button></form>`);
-  $('#back').onclick = () => go('gate'); bindEye(); icons();
-  try {
-    let sc = null; try { const c = JSON.parse(localStorage.getItem('cbt_schools') || 'null'); if (c && Date.now() - c.t < 600000 && c.l.length) sc = c.l; } catch (e) {}
-    if (!sc) { sc = (await api('getSchools')).schools; try { localStorage.setItem('cbt_schools', JSON.stringify({ t: Date.now(), l: sc })); } catch (e) {} }
-    const r = { schools: sc }; S.schools = r.schools;
-    if (r.schools.length) $('#school').innerHTML = '<option value="">— Pilih sekolah —</option>' + r.schools.map(s => `<option>${esc(s)}</option>`).join('');
-    else { schoolAsText(); setErr('Daftar sekolah kosong. Ketik nama sekolah persis seperti di sheet "Siswa". Admin: periksa sheet Siswa (buka alamat /exec?debug=1 untuk diagnosa).'); }
-  } catch (e) { schoolAsText(); setErr('Daftar sekolah gagal dimuat (' + e.message + '). Ketik nama sekolah secara manual, atau muat ulang halaman.'); }
-  $('#f').onsubmit = async ev => {
-    ev.preventDefault(); setErr('');
-    const btn = $('#go'); busy(btn, true);
-    try {
-      const r = await api('loginSiswa', { school: $('#school').value, nomor: $('#nomor').value.trim(), password: $('#pass').value });
-      S.token = r.token; S.user = r.user; S.role = 'siswa'; S.exams = r.exams; S.examsAt = Date.now(); saveAuth(); go('siswaDash');
-    } catch (e) { setErr(e.message); busy(btn, false, 'Masuk'); }
-  };
-}
-
-function viewAdminLogin() {
-  app.innerHTML = loginShell('Login Guru / Admin', 'Masuk dengan username atau NIP.', `
-    <form id="f" class="space-y-4">
-      <div><label class="lbl">Username / NIP</label><input id="user" class="input" autocomplete="username"></div>
-      <div><label class="lbl">Password</label>${pwField('pass')}</div>
-      <button class="btn btn-green w-full" id="go">Masuk</button></form>`);
-  $('#back').onclick = () => go('gate'); bindEye(); icons();
-  $('#f').onsubmit = async ev => {
-    ev.preventDefault(); setErr(''); const btn = $('#go'); busy(btn, true);
-    try {
-      const r = await api('loginAdmin', { username: $('#user').value.trim(), password: $('#pass').value });
-      S.token = r.token; S.user = r.user; S.role = 'admin'; S.exams = r.exams; S.schools = r.schools || []; saveAuth(); go('admin');
-    } catch (e) { setErr(e.message); busy(btn, false, 'Masuk'); }
-  };
-}
-
-/* =====================================================================
-   C. DASHBOARD SISWA
-   ===================================================================== */
 const RULES = [
-  'Ujian berjalan dalam mode layar penuh. Keluar dari layar penuh dihitung sebagai pelanggaran.',
-  'Berpindah tab, membuka aplikasi lain, atau meminimalkan jendela dihitung sebagai pelanggaran.',
-  'Klik kanan, salin, tempel, F12, dan pintasan keyboard tertentu dinonaktifkan.',
-  'Dilarang membuka Google Gemini, ChatGPT, Copilot, atau AI lain di tab, aplikasi, panel samping, maupun perangkat lain. Perpindahan fokus dan aplikasi AI yang terdeteksi dicatat sebagai pelanggaran.',
-  'Jika pelanggaran mencapai batas, ujian terkunci otomatis dan hanya proktor yang dapat membukanya.',
-  'Pelanggaran tersimpan di server. Memuat ulang halaman tidak mereset hitungan.',
-  'Setelah selesai, tekan Kirim pada formulir, lalu tekan Selesai Ujian.',
-  `Formulir tidak dapat dikirim otomatis oleh sistem. Saat waktu habis Anda diberi ${CONFIG.SUBMIT_GRACE_SEC} detik untuk menekan Kirim, setelah itu layar terkunci. Tekan Kirim sebelum waktu habis.`
+  'Dilarang berpindah tab, membuka aplikasi lain, atau keluar dari layar penuh selama ujian berlangsung.',
+  'Setiap pelanggaran tercatat otomatis dan langsung tampil di monitoring guru/proktor.',
+  'Jika batas pelanggaran tercapai, ujian akan terkunci otomatis.',
+  'Tekan tombol Selesai Ujian hanya setelah Anda benar-benar mengirim jawaban di Google Form.'
 ];
 
+const S = { token: '', user: null, schools: [], exams: [], examsAt: 0, pick: null, session: null, exam: null, serverOffset: 0 };
+const A = { tab: 'mon', filter: '', stf: '', klf: '', q: '', sessions: [], serverNow: 0, edit: null, limit: 100, logSid: '' };
+let timers = [], cleanExam = null, lockTimer = null, deferredInstall = null;
+
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
+
+const $ = (q, el = document) => el.querySelector(q);
+const app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const ic = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
+const icons = () => { if (window.lucide) lucide.createIcons(); };
+const clearTimers = () => { timers.forEach(clearInterval); timers = []; if (lockTimer) { clearInterval(lockTimer); lockTimer = null; } };
+
+function brand(sub = '') {
+  return `<div class="flex items-center gap-3.5">
+    <img src="${esc(CONFIG.LOGO_URL)}" alt="Logo ${esc(CONFIG.SCHOOL_TITLE)}" class="h-11 w-11 rounded-2xl bg-slate-900 object-cover shadow-lg shadow-indigo-600/35 ring-1 ring-white/20" />
+    <div><div class="text-sm font-extrabold tracking-tight text-white">${esc(CONFIG.SCHOOL_TITLE)}</div>
+      <div class="text-[11px] font-medium text-indigo-200/75">CBT Informatika${sub ? ' · ' + esc(sub) : ''}</div></div>
+  </div>`;
+}
+
+function toast(msg, type = 'info') {
+  const c = type === 'ok' ? 'border-emerald-400/40 bg-emerald-950/90 text-emerald-100'
+    : type === 'err' ? 'border-red-400/40 bg-red-950/90 text-red-100'
+    : 'border-indigo-400/40 bg-slate-900/95 text-indigo-100';
+  const el = document.createElement('div');
+  el.className = `toast-in flex max-w-sm items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm backdrop-blur-xl shadow-2xl ${c}`;
+  el.innerHTML = `${ic(type === 'ok' ? 'check-circle-2' : type === 'err' ? 'alert-circle' : 'info', 'w-4 h-4 mt-0.5 shrink-0')}<span>${esc(msg)}</span>`;
+  $('#toasts').appendChild(el); icons();
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateX(18px)';
+    el.style.transition = 'all 0.28s ease';
+    setTimeout(() => el.remove(), 290);
+  }, 3800);
+}
+
+function setErr(msg) {
+  const el = $('#err'); if (!el) return;
+  if (!msg) { el.classList.add('hidden'); el.classList.remove('flex'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden'); el.classList.add('flex');
+  el.innerHTML = `${ic('alert-triangle', 'w-4 h-4 mt-0.5 shrink-0')}<span>${esc(msg)}</span>`;
+  icons();
+}
+
+function modal({ title, icon = 'info', tone = 'indigo', body = '', actions = [] }) {
+  const box = $('#modals');
+  const tCls = tone === 'red' ? 'bg-red-500/20 text-red-300 ring-1 ring-red-400/30'
+    : tone === 'green' ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30'
+    : 'bg-indigo-500/20 text-indigo-300 ring-1 ring-indigo-400/30';
+  const wrap = document.createElement('div');
+  wrap.className = 'fixed inset-0 z-[9990] grid place-items-center bg-slate-950/75 p-4 backdrop-blur-md transition-opacity';
+  wrap.innerHTML = `<div class="glass glow modal-pop w-full max-w-md rounded-3xl p-6">
+    <div class="flex items-start gap-3.5">
+      <div class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${tCls}">${ic(icon, 'w-5 h-5')}</div>
+      <div class="min-w-0 flex-1"><h3 class="text-lg font-bold text-white">${esc(title)}</h3><div class="mt-2 text-sm leading-relaxed text-slate-300">${body}</div></div>
+    </div>
+    <div class="mt-6 flex flex-wrap justify-end gap-2">
+      ${actions.map((a, i) => `<button data-ma="${i}" class="btn ${a.cls || 'btn-ghost'} text-sm">${esc(a.label)}</button>`).join('')}
+    </div>
+  </div>`;
+  box.appendChild(wrap); icons();
+  wrap.querySelectorAll('[data-ma]').forEach(b => b.onclick = async () => {
+    const fn = actions[Number(b.dataset.ma)].fn;
+    if (fn) { const res = await fn(wrap); if (res === false) return; }
+    wrap.style.opacity = '0';
+    setTimeout(() => wrap.remove(), 180);
+  });
+  return wrap;
+}
+
+async function api(action, data = {}) {
+  const payload = Object.assign({ action }, data);
+  if (S.token) payload.token = S.token;
+  const res = await fetch(CONFIG.API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || 'Terjadi kesalahan server.');
+  return json;
+}
+
+function saveStore() {
+  try {
+    if (S.token && S.user) localStorage.setItem('cbt_auth', JSON.stringify({ token: S.token, user: S.user, schools: S.schools }));
+    else localStorage.removeItem('cbt_auth');
+  } catch (e) {}
+}
+function loadStore() {
+  try {
+    const r = JSON.parse(localStorage.getItem('cbt_auth') || 'null');
+    if (r && r.token && r.user) { S.token = r.token; S.user = r.user; S.schools = r.schools || []; return true; }
+  } catch (e) {}
+  return false;
+}
+function logout(msg = '') {
+  clearTimers();
+  if (cleanExam) { cleanExam(); cleanExam = null; }
+  S.token = ''; S.user = null; S.exams = []; S.session = null; S.exam = null; S.pick = null;
+  saveStore();
+  viewHome();
+  if (msg) toast(msg, 'info');
+}
+
+function fmtClock(ms) {
+  if (!ms) return '-';
+  return new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+function fmtRemainMs(ms) {
+  if (ms <= 0) return 'Habis';
+  const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+function remain(s) {
+  if (s.status === 'Selesai') return '-';
+  return fmtRemainMs((s.end || 0) - (A.serverNow || Date.now()));
+}
+
+function mobilePanel() {
+  if (!deferredInstall) return '';
+  return `<div class="glass enter-delay-1 mb-6 flex items-center justify-between gap-3 rounded-2xl p-4">
+    <div class="text-xs text-slate-300"><strong class="text-white">Pasang aplikasi</strong> di layar utama untuk akses lebih cepat dan stabil.</div>
+    <button id="installBtn" class="btn btn-primary px-3.5 py-2 text-xs">${ic('download', 'w-3.5 h-3.5')} Pasang</button>
+  </div>`;
+}
+function bindInstall() {
+  const b = $('#installBtn'); if (!b || !deferredInstall) return;
+  b.onclick = async () => { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; b.closest('.glass')?.remove(); };
+}
+
+/* ==================== A. HALAMAN UTAMA ==================== */
+function viewHome() {
+  clearTimers(); document.body.classList.remove('in-exam');
+  app.innerHTML = `<div class="grid min-h-screen place-items-center px-5 py-10">
+    <div class="glass glow enter w-full max-w-md rounded-[2rem] p-8 sm:p-9">
+      <div class="mb-5 flex flex-col items-center gap-3">
+        <img src="${esc(CONFIG.LOGO_URL)}" alt="Logo ${esc(CONFIG.SCHOOL_TITLE)}" class="h-24 w-24 rounded-full bg-slate-900 object-cover shadow-2xl shadow-indigo-600/40 ring-2 ring-white/20" />
+        <div class="text-center">
+          <div class="text-sm font-extrabold tracking-tight text-white">${esc(CONFIG.SCHOOL_TITLE)}</div>
+          <div class="text-[11px] font-medium text-indigo-200/75">CBT Informatika · Portal Ujian</div>
+        </div>
+      </div>
+      <div class="text-center">
+        <span class="badge b-indigo mb-3"><span class="pulse"></span> Sistem Aktif</span>
+        <h1 class="text-3xl font-extrabold tracking-tight text-white">Selamat Datang</h1>
+        <p class="mt-2 text-sm leading-relaxed text-slate-400">Pilih peran Anda untuk masuk ke ruang ujian atau panel monitoring.</p>
+      </div>
+      <div class="mt-8 space-y-3">
+        <button id="goSiswa" class="btn btn-primary w-full py-3.5 text-[15px]">${ic('graduation-cap', 'w-5 h-5')} Masuk sebagai Siswa</button>
+        <button id="goAdmin" class="btn btn-ghost w-full py-3.5 text-[15px]">${ic('shield', 'w-5 h-5')} Masuk sebagai Guru / Admin</button>
+      </div>
+      <p class="mt-6 text-center text-[11px] text-slate-500">Gunakan browser terbaru dan pastikan koneksi internet stabil.</p>
+    </div>
+  </div>`;
+  $('#goSiswa').onclick = viewLoginSiswa;
+  $('#goAdmin').onclick = viewLoginAdmin;
+  icons();
+}
+
+/* ==================== B. LOGIN SISWA & GURU ==================== */
+async function viewLoginSiswa() {
+  app.innerHTML = `<div class="grid min-h-screen place-items-center px-5 py-10">
+    <div class="w-full max-w-md">
+      <button id="back" class="mb-4 inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white">${ic('arrow-left', 'w-4 h-4')} Kembali</button>
+      <form id="f" class="glass glow enter rounded-[2rem] p-8">
+        <div class="mb-5">${brand('Portal Siswa')}</div>
+        <h2 class="text-2xl font-extrabold text-white">Login Siswa</h2>
+        <p class="mt-1 text-sm text-slate-400">Pilih sekolah lalu masukkan nomor peserta dan password.</p>
+        <div id="err" class="mt-4 hidden items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-200"></div>
+        <div class="mt-5 space-y-4">
+          <div><label class="lbl">Nama sekolah</label><select id="school" class="input"><option value="">— Memuat sekolah… —</option></select></div>
+          <div><label class="lbl">Nomor peserta</label><input id="nomor" class="input" placeholder="mis. 1001" autocomplete="username" required /></div>
+          <div><label class="lbl">Password</label><input id="pass" type="password" class="input" placeholder="••••••••" autocomplete="current-password" required /></div>
+        </div>
+        <button id="sub" class="btn btn-primary mt-6 w-full py-3.5">${ic('log-in', 'w-4 h-4')} Masuk ke Dashboard</button>
+      </form>
+    </div>
+  </div>`;
+  $('#back').onclick = viewHome;
+  icons();
+  try {
+    const r = await api('getSchools'); S.schools = r.schools || [];
+    $('#school').innerHTML = `<option value="">— Pilih sekolah —</option>` + S.schools.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  } catch (e) { setErr(e.message); }
+  $('#f').onsubmit = async ev => {
+    ev.preventDefault(); setErr(''); const b = $('#sub'); b.disabled = true; b.innerHTML = `${ic('loader-2', 'w-4 h-4 spin')} Memeriksa…`; icons();
+    try {
+      const r = await api('loginSiswa', { school: $('#school').value, nomor: $('#nomor').value.trim(), password: $('#pass').value });
+      S.token = r.token; S.user = r.user; S.exams = r.exams || []; S.examsAt = Date.now();
+      saveStore(); viewSiswaDash();
+    } catch (e) { setErr(e.message); b.disabled = false; b.innerHTML = `${ic('log-in', 'w-4 h-4')} Masuk ke Dashboard`; icons(); }
+  };
+}
+
+function viewLoginAdmin() {
+  app.innerHTML = `<div class="grid min-h-screen place-items-center px-5 py-10">
+    <div class="w-full max-w-md">
+      <button id="back" class="mb-4 inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white">${ic('arrow-left', 'w-4 h-4')} Kembali</button>
+      <form id="f" class="glass glow enter rounded-[2rem] p-8">
+        <div class="mb-5">${brand('Guru / Admin')}</div>
+        <h2 class="text-2xl font-extrabold text-white">Login Guru / Proktor</h2>
+        <p class="mt-1 text-sm text-slate-400">Masukkan Username / NIP dan password untuk mengelola ujian.</p>
+        <div id="err" class="mt-4 hidden items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-200"></div>
+        <div class="mt-5 space-y-4">
+          <div><label class="lbl">Username / NIP</label><input id="user" class="input" autocomplete="username" required /></div>
+          <div><label class="lbl">Password</label><input id="pass" type="password" class="input" placeholder="••••••••" autocomplete="current-password" required /></div>
+        </div>
+        <button id="sub" class="btn btn-primary mt-6 w-full py-3.5">${ic('log-in', 'w-4 h-4')} Masuk ke Panel Admin</button>
+      </form>
+    </div>
+  </div>`;
+  $('#back').onclick = viewHome;
+  icons();
+  $('#f').onsubmit = async ev => {
+    ev.preventDefault(); setErr(''); const b = $('#sub'); b.disabled = true; b.innerHTML = `${ic('loader-2', 'w-4 h-4 spin')} Memeriksa…`; icons();
+    try {
+      const r = await api('loginAdmin', { username: $('#user').value.trim(), password: $('#pass').value });
+      S.token = r.token; S.user = r.user; S.exams = r.exams || []; S.schools = r.schools || [];
+      saveStore(); viewAdmin();
+    } catch (e) { setErr(e.message); b.disabled = false; b.innerHTML = `${ic('log-in', 'w-4 h-4')} Masuk ke Panel Admin`; icons(); }
+  };
+}
+
+/* ==================== C. DASHBOARD SISWA ==================== */
 async function viewSiswaDash() {
+  clearTimers();
   document.body.classList.remove('in-exam');
   const u = S.user;
   app.innerHTML = `<div class="mx-auto min-h-screen max-w-4xl px-5 py-8">
-    <header class="mb-8 flex items-center justify-between">${brand('Siswa')}<button id="out" class="btn btn-ghost text-sm">${ic('log-out', 'w-4 h-4')} Keluar</button></header>
-    <section class="glass glow enter mb-6 flex flex-wrap items-center gap-5 rounded-3xl p-6">
-      <div class="grid h-16 w-16 place-items-center rounded-2xl bg-indigo-600 text-2xl font-extrabold text-white">${esc(u.nama.charAt(0))}</div>
-      <div class="min-w-0 flex-1"><div class="text-xl font-bold text-white">${esc(u.nama)}</div>
-        <div class="mt-1 flex flex-wrap gap-2 text-xs"><span class="badge b-indigo">${ic('hash', 'w-3 h-3')} ${esc(u.nomor)}</span><span class="badge b-slate">${ic('users', 'w-3 h-3')} ${esc(u.kelas)}</span><span class="badge b-slate">${ic('school', 'w-3 h-3')} ${esc(u.school)}</span></div></div>
-      <div class="flex items-center gap-2 text-xs text-slate-400" id="net"><span class="pulse"></span> Terhubung</div>
+    <header class="enter mb-7 flex items-center justify-between">${brand('Siswa')}<button id="out" class="btn btn-ghost px-4 py-2 text-xs">${ic('log-out', 'w-4 h-4')} Keluar</button></header>
+    <section class="glass glow enter-delay-1 mb-6 flex flex-wrap items-center gap-5 rounded-3xl p-6">
+      <div class="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-2xl font-extrabold text-white shadow-lg shadow-indigo-500/30 ring-1 ring-white/20">${esc(u.nama.charAt(0))}</div>
+      <div class="min-w-0 flex-1">
+        <div class="text-xl font-extrabold tracking-tight text-white">${esc(u.nama)}</div>
+        <div class="mt-2 flex flex-wrap gap-2 text-xs">
+          <span class="badge b-indigo">${ic('hash', 'w-3 h-3')} ${esc(u.nomor)}</span>
+          <span class="badge b-slate">${ic('users', 'w-3 h-3')} ${esc(u.kelas)}</span>
+          <span class="badge b-slate">${ic('school', 'w-3 h-3')} ${esc(u.school)}</span>
+        </div>
+      </div>
+      <div class="badge b-green" id="net"><span class="pulse"></span> Terhubung</div>
     </section>
     ${mobilePanel()}
     <div class="grid gap-6 md:grid-cols-5">
-      <section class="glass rounded-3xl p-6 md:col-span-3"><div class="mb-4 flex items-center justify-between"><h3 class="font-bold text-white">Ujian tersedia</h3><button id="refresh" class="btn btn-ghost px-3 py-1.5 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')} Perbarui</button></div>
+      <section class="glass enter-delay-2 rounded-3xl p-6 md:col-span-3">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="flex items-center gap-2 font-bold text-white">${ic('book-open', 'w-4 h-4 text-indigo-300')} Ujian tersedia</h3>
+          <div class="flex items-center gap-2">
+            <select id="s_kelas" class="input !w-auto !py-1.5 !px-3 text-xs font-semibold">
+              <option value="${esc(u.kelas)}">${esc(u.kelas)}</option>
+            </select>
+            <button id="refresh" class="btn btn-ghost px-3 py-1.5 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')} Perbarui</button>
+          </div>
+        </div>
         <div id="exams" class="space-y-3"></div>
-        <label class="mt-5 flex cursor-pointer items-start gap-3 text-sm text-slate-300"><input id="agree" type="checkbox" class="mt-1 h-4 w-4 accent-indigo-500"> Saya sudah membaca aturan dan siap mengerjakan ujian dengan jujur.</label>
-        <button id="start" class="btn btn-green mt-4 w-full" disabled>${ic('play', 'w-4 h-4')} Mulai Ujian</button></section>
-      <section class="glass rounded-3xl p-6 md:col-span-2"><h3 class="mb-3 font-bold text-white">Aturan ujian</h3>
-        <ol class="space-y-3 text-sm text-slate-300">${RULES.map((r, i) => `<li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">${i + 1}</span><span>${r}</span></li>`).join('')}</ol></section>
+        <label class="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-700/60 bg-slate-900/40 p-3.5 text-sm text-slate-300 transition hover:border-indigo-500/40">
+          <input id="agree" type="checkbox" class="mt-0.5 h-4 w-4 accent-indigo-500">
+          <span>Saya sudah membaca aturan dan siap mengerjakan ujian dengan jujur.</span>
+        </label>
+        <button id="start" class="btn btn-green mt-4 w-full py-3.5 text-[15px]" disabled>${ic('play', 'w-4 h-4')} Mulai Ujian</button>
+      </section>
+      <section class="glass enter-delay-2 rounded-3xl p-6 md:col-span-2">
+        <h3 class="mb-4 flex items-center gap-2 font-bold text-white">${ic('shield-alert', 'w-4 h-4 text-amber-300')} Aturan ujian</h3>
+        <ol class="space-y-3.5 text-sm leading-relaxed text-slate-300">${RULES.map((r, i) => `<li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300 ring-1 ring-indigo-400/30">${i + 1}</span><span>${r}</span></li>`).join('')}</ol>
+      </section>
     </div></div>`;
   $('#out').onclick = () => logout();
-  $('#refresh').onclick = loadStudentExams;
+  $('#refresh').onclick = () => loadStudentExams(true);
+  $('#s_kelas').onchange = () => loadStudentExams(true);
+  api('getClasses', { school: u.school }).then(r => {
+    if (!r.classes || !r.classes.length) return;
+    const sel = $('#s_kelas'); if (!sel) return;
+    const opts = Array.from(new Set([u.kelas, ...r.classes]));
+    sel.innerHTML = opts.map(k => `<option value="${esc(k)}" ${k === u.kelas ? 'selected' : ''}>${esc(k)}</option>`).join('');
+  }).catch(() => {});
   $('#agree').onchange = syncStart;
   $('#start').onclick = () => beginExam(S.pick);
   bindInstall();
   S.pick = null; await loadStudentExams(false); icons();
 }
 
-function installSteps() {
-  return IS_IOS
-    ? ['Buka halaman ini di <b>Safari</b> (bukan dari dalam WhatsApp/Instagram).', 'Ketuk ikon <b>Bagikan</b> (kotak dengan panah ke atas).', 'Pilih <b>Tambah ke Layar Utama</b>, lalu <b>Tambah</b>.', 'Buka <b>CBT Nugraha</b> dari ikon di layar utama (bukan dari Safari), lalu login.']
-    : ['Buka halaman ini di <b>Chrome</b>.', 'Ketuk menu <b>&#8942;</b> di kanan atas.', 'Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.', 'Buka <b>CBT Nugraha</b> dari ikon di layar utama.'];
+function syncStart() {
+  const b = $('#start'), ag = $('#agree');
+  if (!b || !ag) return;
+  const ex = S.exams.find(e => e.id === S.pick);
+  b.disabled = !(ex && ex.myStatus !== 'Selesai' && ag.checked);
 }
-function mobilePanel() {
-  if (!(MOBILE || !FS_OK)) return '';
-  const M = CONFIG.MOBILE, sa = isStandalone(), ok = FS_OK || sa, need = !ok && fsPolicy() === 'wajib';
-  const T = { ok: ['border-emerald-500/40 bg-emerald-500/10 text-emerald-100', 'maximize'], warn: ['border-amber-500/40 bg-amber-500/10 text-amber-100', 'smartphone'], need: ['border-red-500/40 bg-red-500/10 text-red-100', 'smartphone'] }[ok ? 'ok' : need ? 'need' : 'warn'];
-  const title = ok ? (FS_OK ? 'Layar penuh didukung perangkat ini' : 'Berjalan sebagai aplikasi layar penuh') : need ? 'Pasang aplikasi dulu untuk memulai ujian' : 'Layar penuh tidak tersedia di peramban ini';
-  const msg = ok ? (FS_OK ? 'Saat ujian dimulai, layar otomatis menjadi penuh. Jika Anda keluar dari layar penuh, soal disembunyikan dan dicatat sebagai pelanggaran.' : 'Tidak ada bilah alamat atau tab. Berpindah aplikasi tetap dihitung pelanggaran.')
-    : need ? 'Ujian ini mewajibkan layar penuh. Pasang ke Layar Utama lalu buka dari ikonnya:' : 'Ujian tetap bisa dikerjakan. Jangan berpindah aplikasi, tab, atau mengunci layar karena dicatat sebagai pelanggaran. Agar layar penuh, pasang ke Layar Utama:';
-  const orient = M.ORIENTATION === 'landscape' ? 'Putar perangkat ke posisi <b>mendatar (lanskap)</b>.' : M.ORIENTATION === 'portrait' ? 'Gunakan perangkat dalam posisi <b>tegak (potret)</b>.' : '';
-  return `<div class="mb-6 rounded-2xl border p-4 text-sm ${T[0]}"><div class="flex items-start gap-3">${ic(T[1], 'w-5 h-5 shrink-0 mt-0.5')}<div class="min-w-0 flex-1"><div class="font-bold">${title}</div><div class="mt-1 opacity-90">${msg}</div>
-    ${ok ? '' : `<ol class="mt-2 list-decimal space-y-0.5 pl-5">${installSteps().map(s => `<li>${s}</li>`).join('')}</ol><button id="pwa" class="btn btn-primary mt-3 px-4 py-2 text-sm ${installEvt ? '' : 'hidden'}">${ic('download', 'w-4 h-4')} Pasang aplikasi</button>`}
-    ${orient ? `<div class="mt-2 flex items-center gap-2 opacity-90">${ic('rotate-cw', 'w-4 h-4')}<span>${orient}</span></div>` : ''}</div></div></div>`;
-}
-function bindInstall() {
-  const b = $('#pwa'); if (!b) return;
-  b.onclick = async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; b.classList.add('hidden'); };
-}
-function showInstallGuide() {
-  modal({ title: 'Pasang aplikasi untuk layar penuh', icon: 'smartphone', tone: 'indigo',
-    body: `Ujian ini mewajibkan layar penuh, sedangkan peramban Anda tidak mendukungnya. Ikuti langkah ini:<ol class="mt-2 list-decimal space-y-1 pl-5">${installSteps().map(s => `<li>${s}</li>`).join('')}</ol>Setelah itu login kembali dari aplikasi tersebut.`,
-    actions: [{ label: 'Mengerti', cls: 'btn-primary' }] });
+function loadPickUI() {
+  document.querySelectorAll('[data-ex]').forEach(el => {
+    const active = el.dataset.ex === S.pick;
+    el.classList.toggle('ring-2', active);
+    el.classList.toggle('ring-indigo-400', active);
+    el.classList.toggle('bg-indigo-950/40', active);
+  });
+  syncStart();
 }
 
 async function loadStudentExams(force = true) {
   const box = $('#exams'); if (!box) return;
-  box.innerHTML = `<div class="flex items-center gap-2 text-sm text-slate-400">${ic('loader-2', 'w-4 h-4 spin')} Mengambil data terbaru…</div>`; icons();
-  try { if (force || !S.examsAt || Date.now() - S.examsAt > 20000) { S.exams = (await api('getExams')).exams; S.examsAt = Date.now(); } } catch (e) { box.innerHTML = `<div class="text-sm text-red-300">${esc(e.message)}</div>`; return; }
-  if (!S.exams.length) { box.innerHTML = `<div class="rounded-xl border border-dashed border-slate-600 p-6 text-center text-sm text-slate-400">Belum ada ujian aktif untuk sekolah Anda. Tunggu instruksi proktor lalu tekan Perbarui.</div>`; S.pick = null; syncStart(); return; }
+  box.innerHTML = `<div class="flex items-center gap-2 rounded-2xl border border-slate-700/50 bg-slate-900/40 p-4 text-sm text-slate-400">${ic('loader-2', 'w-4 h-4 spin text-indigo-400')} Mengambil data terbaru…</div>`; icons();
+  const pk = $('#s_kelas') ? $('#s_kelas').value : S.user.kelas;
+  try {
+    if (force || !S.examsAt || Date.now() - S.examsAt > 20000) {
+      S.exams = (await api('getExams', { kelas: pk })).exams;
+      S.examsAt = Date.now();
+    }
+  } catch (e) { box.innerHTML = `<div class="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">${esc(e.message)}</div>`; return; }
+  if (!S.exams.length) {
+    box.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-600/80 bg-slate-900/30 p-7 text-center text-sm text-slate-400">Belum ada ujian aktif untuk kelas ini.<br><span class="text-xs text-slate-500">Tunggu instruksi proktor lalu tekan Perbarui.</span></div>`;
+    S.pick = null; syncStart(); return;
+  }
   if (!S.exams.find(e => e.id === S.pick)) S.pick = S.exams.length === 1 ? S.exams[0].id : null;
   box.innerHTML = S.exams.map(e => {
     const done = e.myStatus === 'Selesai', lock = e.myStatus === 'Terkunci', run = e.myStatus === 'Sedang Mengerjakan';
-    return `<button data-ex="${esc(e.id)}" ${done ? 'disabled' : ''} class="glow w-full rounded-2xl border border-slate-700/70 bg-slate-900/50 p-4 text-left transition ${done ? 'opacity-50' : 'hover:bg-slate-800/60'} ${S.pick === e.id ? 'ring-2 ring-indigo-500' : ''}">
-      <div class="flex items-center justify-between gap-3"><div class="font-semibold text-white">${esc(e.name)}</div>${done ? '<span class="badge b-slate">Selesai</span>' : lock ? '<span class="badge b-red">Terkunci</span>' : run ? '<span class="badge b-indigo">Dilanjutkan</span>' : '<span class="badge b-green">Aktif</span>'}</div>
-      <div class="mt-2 flex gap-4 text-xs text-slate-400"><span class="flex items-center gap-1">${ic('timer', 'w-3.5 h-3.5')} ${e.duration} menit</span><span class="flex items-center gap-1">${ic('shield-alert', 'w-3.5 h-3.5')} Maks. ${e.max} pelanggaran</span></div></button>`;
+    const active = S.pick === e.id;
+    return `<button data-ex="${esc(e.id)}" ${done ? 'disabled' : ''} class="card-lift w-full rounded-2xl border border-slate-700/70 bg-slate-900/55 p-4 text-left ${done ? 'opacity-50' : ''} ${active ? 'ring-2 ring-indigo-400 bg-indigo-950/40' : ''}">
+      <div class="flex items-center justify-between gap-3"><div class="text-[15px] font-bold text-white">${esc(e.name)}</div>${done ? '<span class="badge b-slate">Selesai</span>' : lock ? '<span class="badge b-red">Terkunci</span>' : run ? '<span class="badge b-indigo">Dilanjutkan</span>' : '<span class="badge b-green">Aktif</span>'}</div>
+      <div class="mt-2.5 flex flex-wrap gap-3 text-xs text-slate-400"><span class="flex items-center gap-1">${ic('timer', 'w-3.5 h-3.5 text-indigo-300')} ${e.duration} menit</span><span class="flex items-center gap-1">${ic('shield-alert', 'w-3.5 h-3.5 text-amber-300')} Maks. ${e.max} pelanggaran</span><span class="flex items-center gap-1">${ic('users', 'w-3.5 h-3.5 text-sky-300')} ${esc(e.kelas || 'Semua')}</span></div></button>`;
   }).join('');
   box.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { S.pick = b.dataset.ex; loadPickUI(); });
   icons(); syncStart();
 }
-function loadPickUI() { document.querySelectorAll('[data-ex]').forEach(b => b.classList.toggle('ring-2', b.dataset.ex === S.pick)); document.querySelectorAll('[data-ex]').forEach(b => b.classList.toggle('ring-indigo-500', b.dataset.ex === S.pick)); syncStart(); }
-function syncStart() { const b = $('#start'); if (b) b.disabled = !(S.pick && $('#agree').checked); }
 
-/* =====================================================================
-   D. HALAMAN UJIAN + ANTI-KECURANGAN
-   ===================================================================== */
-let X = null;   // state ujian
-
-async function beginExam(examId, resume = false) {
+/* ==================== D. RUANG UJIAN SISWA ==================== */
+async function beginExam(examId) {
   if (!examId) return;
-  if (!resume && CONFIG.AI_GUARD) {
-    if (navigator.webdriver) return toast('Peramban otomatis / agen AI terdeteksi. Gunakan peramban biasa tanpa otomatisasi.', 'err', 7000);
-    if (CONFIG.BLOCK_MULTI_SCREEN && window.screen && window.screen.isExtended) return toast('Terdeteksi lebih dari satu layar. Lepas layar tambahan (monitor kedua/proyektor) lalu coba lagi.', 'err', 7000);
-  }
-  let noFS = false;
-  if (!resume) {
-    try { if (!FS_OK) throw new Error('nofs'); await reqFS(); lockOrientation(); }   // harus dipanggil langsung dari klik
-    catch (e) {
-      if (!(MOBILE && CONFIG.ALLOW_MOBILE)) return toast(MOBILE ? 'Ujian lewat HP tidak diizinkan. Gunakan laptop atau PC.' : 'Layar penuh ditolak atau tidak didukung. Gunakan Chrome/Edge di laptop atau PC.', 'err', 6000);
-      if (!isStandalone() && fsPolicy() === 'wajib') return showInstallGuide();
-      noFS = true;                                                       // HP/iPhone: lanjut tanpa layar penuh
-    }
-  } else noFS = !FS_OK;
-  const btn = $('#start'); if (btn) { btn.disabled = true; btn.innerHTML = `${ic('loader-2', 'w-4 h-4 spin')} Menyiapkan…`; icons(); }
-  let r;
-  try { r = await api('startExam', { examId }); }
-  catch (e) { if (inFS()) exitFS().catch(() => {}); toast(e.message, 'err', 5000);
-    if (resume) { sessionStorage.removeItem('cbt_exam'); document.body.classList.remove('in-exam'); return go('siswaDash'); } if (S.view === 'siswaDash') { loadStudentExams(); if (btn) { btn.innerHTML = `${ic('play', 'w-4 h-4')} Mulai Ujian`; icons(); } } return; }
-  sessionStorage.setItem('cbt_exam', examId);
-  X = {
-    exam: r.exam, sid: r.session.id, max: r.session.max, v: r.session.violations, state: 'run', link: r.exam.link || '',
-    offset: r.session.serverNow - Date.now(), endsAt: r.session.endsAt, lastV: 0, pending: [], off: [], timers: [], resumed: resume, noFS
-  };
-  document.body.classList.add('in-exam'); clearTimers();
-  renderExam();
-  attachGuards();
-  if (CONFIG.KEEP_AWAKE) keepAwake(true);
-  if (r.session.status === 'Terkunci') showLockout('cheat');
-  else {
-    if (!X.noFS && !inFS()) showPause();
-    if (noFS && !resume) toast(isStandalone() ? 'Berjalan sebagai aplikasi layar penuh. Pindah aplikasi tetap dihitung pelanggaran.' : 'Mode HP: tanpa layar penuh. Pindah aplikasi/tab tetap dihitung pelanggaran.', 'info', 6000);
-    if (resume) violation('reload', 'Halaman dimuat ulang saat ujian');
-  }
-  X.timers.push(setInterval(tick, 500));
-  X.timers.push(setTimeout(() => { if (X) X.timers.push(setInterval(heartbeat, CONFIG.HEARTBEAT_MS)); }, Math.random() * CONFIG.HEARTBEAT_MS));   // mulai acak agar tidak serentak
-  X.timers.push(setInterval(() => { if (X.state === 'locked') heartbeat(); }, CONFIG.LOCKED_POLL_MS));
-}
-
-function renderExam() {
-  const u = S.user;
-  app.innerHTML = `<div class="flex h-full flex-col bg-[#0B1324] noselect">
-    <header class="z-10 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-slate-700/50 bg-[#101A30]/95 px-3 py-2 backdrop-blur sm:gap-x-4 sm:px-4 sm:py-2.5">
-      <div class="min-w-0 flex-1"><div class="truncate text-sm font-bold text-white">${esc(X.exam.name)}</div><div class="truncate text-xs text-slate-400">${esc(X.exam.school)} · ${esc(u.nama)} · ${esc(u.kelas)}</div></div>
-      <div id="conn" class="flex items-center gap-2 text-xs text-slate-400"><span class="pulse"></span><span class="hidden sm:inline">Terhubung</span></div>
-      <div id="vbadge" class="badge b-green px-3 py-1.5 text-xs">${ic('shield-alert', 'w-3.5 h-3.5')} Pelanggaran: <span id="vn">${X.v}</span> / ${X.max}</div>
-      <div id="timer" class="flex items-center gap-2 rounded-xl bg-slate-800 px-2.5 py-1 font-mono text-base font-bold tabular-nums text-white sm:px-3 sm:py-1.5 sm:text-lg">${ic('timer', 'w-4 h-4')}<span id="tv">--:--</span></div>
-      <button id="finish" class="btn btn-red px-4 py-2 text-sm">${ic('flag', 'w-4 h-4')} <span class="hidden sm:inline">Selesai Ujian</span><span class="sm:hidden">Selesai</span></button>
-    </header>
-    <div id="sb" class="hidden" role="alert" style="color:#fff;text-align:center;font-weight:700;padding:.6rem 1rem;font-size:.9rem"></div>
-    <main class="relative flex-1 bg-white">${X.link ? `<iframe id="frm" title="Formulir ujian" class="absolute inset-0 h-full w-full border-0" src="${esc(X.link)}" referrerpolicy="no-referrer" allow="fullscreen">Memuat…</iframe>` : ''}</main></div>`;
-  $('#finish').onclick = confirmFinish; icons(); tick();
-}
-
-function banner(text, tone) {
-  const el = $('#sb'); if (!el) return;
-  el.style.background = tone === 'red' ? '#DC2626' : '#B45309';
-  el.className = tone === 'red' ? 'blink-soft' : ''; el.textContent = text;
-}
-function alertUser() {
-  try { navigator.vibrate && navigator.vibrate([250, 120, 250]); } catch (e) {}
-  try { const A = new (window.AudioContext || window.webkitAudioContext)(), o = A.createOscillator(), g = A.createGain(); o.connect(g); g.connect(A.destination); o.frequency.value = 880; g.gain.value = .08; o.start(); setTimeout(() => { o.stop(); A.close(); }, 350); } catch (e) {}
-}
-function tick() {
-  if (!X || X.state !== 'run') return;
-  const left = (X.endsAt - (Date.now() + X.offset)) / 1000;
-  const tv = $('#tv'); if (tv) tv.textContent = fmtTime(left);
-  const t = $('#timer'); if (t) t.classList.toggle('blink-red', left < 300);
-  if (left <= 0) {
-    const grace = Math.max(0, +CONFIG.SUBMIT_GRACE_SEC || 0);
-    const gl = (X.endsAt + grace * 1000 - (Date.now() + X.offset)) / 1000;     // dihitung dari jam server, reload tidak memperpanjang
-    if (gl <= 0) return timeUp();
-    if (!X.grace) { X.grace = true; alertUser(); $('#warn')?.remove(); }
-    banner(`WAKTU HABIS! Tekan tombol KIRIM pada formulir SEKARANG. Layar terkunci otomatis dalam ${Math.ceil(gl)} detik.`, 'red');
-    return;
-  }
-  X.warned = X.warned || {};
-  (CONFIG.WARN_MINUTES || []).forEach(m => {
-    if (left <= m * 60 && !X.warned[m]) {
-      X.warned[m] = true; alertUser();
-      banner(`Sisa waktu ${m} menit. Periksa jawaban Anda, lalu tekan tombol KIRIM di bagian bawah formulir.`, m <= 1 ? 'red' : 'amber');
-      toast(`Sisa waktu ${m} menit. Segera tekan Kirim.`, 'err', 6000);
-    }
-  });
-}
-function updBadge() {
-  const b = $('#vbadge'); if (!b) return; $('#vn').textContent = X.v;
-  const r = X.v / X.max; b.className = 'badge px-3 py-1.5 text-xs ' + (r >= 1 ? 'b-red' : r >= .5 ? 'b-red' : X.v ? 'b-indigo' : 'b-green');
-}
-function setConn(ok) {
-  S.online = ok; const c = $('#conn'); if (c) { c.querySelector('.pulse').style.setProperty('--c', ok ? '#10B981' : '#EF4444'); c.querySelector('span:last-child').textContent = ok ? 'Terhubung' : 'Terputus — mencoba lagi'; }
-}
-
-/* ---- sinkronisasi server ---- */
-function applySession(s) {
-  if (!X || !s) return;
-  X.v = s.violations; X.max = s.max; X.endsAt = s.endsAt; X.offset = s.serverNow - Date.now(); updBadge();
-  if (s.status === 'Terkunci' && X.state === 'run') showLockout('cheat');
-  else if (s.status === 'Selesai' && X.state !== 'done') { s.note === 'Waktu habis' ? showLockout('time') : endExam(); }
-  else if (s.status === 'Sedang Mengerjakan' && X.state === 'locked') resumeAfterUnlock();
-}
-async function heartbeat() {
-  if (!X || X.state === 'done') return;
+  const b = $('#start'); if (b) b.disabled = true;
   try {
-    await flushPending();
-    const r = await api('heartbeat', { sessionId: X.sid, wantLink: X.state === 'locked' });
-    setConn(true);
-    if (r.link) X.link = r.link;
-    applySession(r.session);
-  } catch (e) { setConn(false); }
-}
-async function flushPending() {
-  while (X.pending.length) { const p = X.pending[0]; const r = await api('logViolation', { sessionId: X.sid, ...p }); X.pending.shift(); applySession(r.session); }
-}
-
-/* ---- pelanggaran ---- */
-function violation(type, label) {
-  if (!X || X.state !== 'run' || X.grace) return;       // saat masa tenggang kirim, pelanggaran tidak dihitung
-  const now = Date.now(); if (now - X.lastV < 1500) return; X.lastV = now;   // cegah hitung ganda (blur + visibilitychange)
-  X.v++; updBadge();
-  const n = X.v, lock = n >= X.max;
-  api('logViolation', { sessionId: X.sid, type, detail: label }).then(r => { setConn(true); applySession(r.session); }).catch(() => { setConn(false); X.pending.push({ type, detail: label }); });
-  if (lock) return showLockout('cheat');
-  showWarn(`Peringatan! Anda meninggalkan halaman ujian (Pelanggaran ke-${n} dari ${X.max})`, label);
-}
-function showWarn(text, why) {
-  const L = $('#layer'); $('#warn')?.remove();
-  const el = document.createElement('div'); el.id = 'warn';
-  el.className = 'pointer-events-auto fixed inset-0 z-[95] flex items-center justify-center bg-red-950/70 p-4 backdrop-blur-sm';
-  el.innerHTML = `<div class="glass modal-in shake danger-glow w-full max-w-md rounded-2xl p-6 text-center"><div class="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-red-500/20 text-red-300">${ic('siren', 'w-7 h-7')}</div>
-    <h3 class="text-lg font-extrabold text-red-200">${esc(text)}</h3><p class="mt-2 text-sm text-slate-300">Penyebab: ${esc(why)}. Pelanggaran dicatat dan dapat dilihat oleh pengawas.</p>
-    <button class="btn btn-red mt-5 w-full" id="warnok">Saya mengerti</button></div>`;
-  L.appendChild(el); icons(); $('#warnok').onclick = () => el.remove();
-}
-function showPause() {
-  if (!X || X.noFS || X.state !== 'run' || $('#pause')) return;
-  const el = document.createElement('div'); el.id = 'pause';
-  el.className = 'pointer-events-auto fixed inset-0 z-[88] flex items-center justify-center bg-slate-950 p-6 text-center';
-  el.innerHTML = `<div class="max-w-md"><div class="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-amber-500/15 text-amber-300">${ic('maximize', 'w-8 h-8')}</div>
-    <h2 class="text-2xl font-extrabold text-white">Kembali ke layar penuh</h2><p class="mt-2 text-sm text-slate-400">Soal disembunyikan sampai Anda masuk kembali ke mode layar penuh. Waktu ujian tetap berjalan.</p>
-    <button class="btn btn-primary mt-6" id="fsback">${ic('maximize', 'w-4 h-4')} Lanjutkan ujian</button></div>`;
-  $('#layer').appendChild(el); icons();
-  $('#fsback').onclick = async () => { try { await reqFS(); lockOrientation(); el.remove(); } catch (e) { toast('Layar penuh ditolak browser.', 'err'); } };
+    const r = await api('startExam', { examId });
+    S.session = r.session; S.exam = r.exam;
+    S.serverOffset = (r.session.serverNow || Date.now()) - Date.now();
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    viewExam();
+  } catch (e) { toast(e.message, 'err'); if (b) b.disabled = false; }
 }
 
-/* ---- penjaga (event listener) ---- */
-function attachGuards() {
-  const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); X.off.push(() => t.removeEventListener(ev, fn, o)); };
-  on(document, 'visibilitychange', () => { if (document.hidden) violation('tab', 'Berpindah tab / meminimalkan jendela'); else if (CONFIG.KEEP_AWAKE && X && X.state === 'run') keepAwake(true); });
-  on(window, 'blur', () => setTimeout(() => {
-    const a = document.activeElement;
-    if (a && a.tagName === 'IFRAME') return;            // klik di dalam Google Form = fokus pindah ke iframe, bukan pelanggaran
-    violation('blur', 'Jendela kehilangan fokus');
-  }, 150));
-  const fsch = () => {
-    if (!X || X.noFS) return;
-    if (!inFS()) { if (X.state === 'run') { showPause(); violation('fullscreen', 'Keluar dari layar penuh'); } }
-    else $('#pause')?.remove();
-  };
-  on(document, 'fullscreenchange', fsch); on(document, 'webkitfullscreenchange', fsch);
-  on(document, 'contextmenu', e => { e.preventDefault(); toast('Klik kanan dinonaktifkan.', 'err', 1800); });
-  ['copy', 'cut', 'paste', 'dragstart', 'selectstart'].forEach(ev => on(document, ev, e => e.preventDefault()));
-  on(window, 'keydown', e => {
-    const k = (e.key || '').toLowerCase(), c = e.ctrlKey || e.metaKey;
-    const bad = k === 'f12' || k === 'f11' || k === 'f5' || (c && e.shiftKey && k.length === 1) || (e.altKey && k.length === 1) || (c && ['u', 's', 'p', 'c', 'v', 'x', 'r', 'w', 'n', 't'].includes(k)) || (e.altKey && ['tab', 'f4', 'arrowleft'].includes(k));
-    if (bad) { e.preventDefault(); e.stopPropagation(); toast('Pintasan keyboard ini dinonaktifkan selama ujian.', 'err', 1800); return; }
-    if (k === 'meta' || k === 'os') violation('key', 'Menekan tombol Windows/Command');
-  }, true);
-  on(window, 'keyup', e => {
-    if ((e.key || '') === 'PrintScreen') { navigator.clipboard?.writeText('').catch(() => {}); violation('screenshot', 'Menekan PrintScreen'); }
+function viewExam() {
+  clearTimers();
+  document.body.classList.add('in-exam');
+  const s = S.session, ex = S.exam;
+  if (s.status === 'Terkunci') return viewLocked();
+  if (s.status === 'Selesai') { toast('Ujian sudah selesai.', 'info'); return viewSiswaDash(); }
+
+  app.innerHTML = `<div class="flex h-screen flex-col">
+    <header class="glass flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+      <div class="flex min-w-0 items-center gap-3">
+        <img src="${esc(CONFIG.LOGO_URL)}" alt="Logo" class="h-8 w-8 rounded-xl bg-slate-900 object-cover ring-1 ring-white/20" />
+        <div class="min-w-0"><div class="truncate text-sm font-bold text-white">${esc(ex.name)}</div>
+          <div class="text-[11px] text-slate-400">${esc(S.user.nama)} · ${esc(S.user.kelas)}</div></div>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <span id="vBadge" class="badge ${s.violations ? 'b-red' : 'b-slate'}">${ic('shield-alert', 'w-3 h-3')} ${s.violations}/${s.max}</span>
+        <span id="tBadge" class="badge b-indigo tabular-nums">${ic('timer', 'w-3 h-3')} --:--</span>
+        <button id="doneBtn" class="btn btn-green px-3.5 py-1.5 text-xs">${ic('check-circle-2', 'w-3.5 h-3.5')} Selesai</button>
+      </div>
+    </header>
+    <main class="relative flex-1 bg-white">
+      <iframe id="formFrame" src="${esc(ex.link)}" class="h-full w-full border-0" allow="clipboard-write"></iframe>
+    </main>
+  </div>`;
+  icons();
+
+  $('#doneBtn').onclick = () => modal({
+    title: 'Akhiri ujian?', icon: 'check-circle-2', tone: 'green',
+    body: 'Pastikan Anda sudah menekan tombol <strong>Kirim / Submit</strong> di Google Form sebelum mengakhiri ujian.',
+    actions: [{ label: 'Batal' }, { label: 'Ya, Selesai', cls: 'btn-green', fn: async () => {
+      try { await api('finishExam', { sessionId: S.session.id, reason: 'student' }); if (cleanExam) cleanExam(); S.examsAt = 0; toast('Ujian selesai!', 'ok'); viewSiswaDash(); }
+      catch (e) { toast(e.message, 'err'); return false; }
+    }}]
   });
-  on(window, 'beforeunload', e => { if (X && X.state === 'run') { e.preventDefault(); e.returnValue = ''; } });
-  on(window, 'offline', () => setConn(false));
-  if (CONFIG.AI_GUARD) attachAIGuards(on);
-  on(window, 'online', () => { setConn(true); heartbeat(); });
-}
-/* ---- penjaga tambahan terhadap AI / bantuan eksternal ---- */
-function attachAIGuards(on) {
-  // 1) Watchdog fokus: panel samping / overlay asisten AI yang mengambil fokus membuat dokumen kehilangan fokus
-  let lost = false;
-  X.timers.push(setInterval(() => {
-    if (!X || X.state !== 'run') { lost = false; return; }
-    const has = document.hasFocus();
-    if (!has && !lost) { lost = true; violation('focus', 'Fokus halaman hilang (panel, aplikasi, atau asisten lain aktif)'); }
-    if (has) lost = false;
-  }, 500));
 
-  // 2) Ekstensi / sidebar AI yang menyuntikkan elemen ke halaman
-  const AI_RE = /gemini|bard|chatgpt|openai|copilot|perplexity|deepseek|claude|monica|sider|merlin|maxai|harpa|aitopia|ask-?ai|ai-?assist/i;
-  const ours = n => n.closest && n.closest('#app,#layer,#toasts,.bg-scene');
-  const scan = n => {
-    if (!X || n.nodeType !== 1 || X.aiSeen || ours(n)) return;
-    const sig = [n.tagName, n.id, typeof n.className === 'string' ? n.className : '', n.getAttribute('src') || '', n.getAttribute('data-extension') || ''].join(' ');
-    if (AI_RE.test(sig)) { X.aiSeen = true; violation('ai-ext', 'Ekstensi / asisten AI terdeteksi di halaman'); }
+  const onVis = () => { if (document.hidden) reportViolation('pindah_tab', 'Meninggalkan tab ujian'); };
+  const onBlur = () => { reportViolation('keluar_window', 'Fokus keluar dari jendela ujian'); };
+  document.addEventListener('visibilitychange', onVis);
+  window.addEventListener('blur', onBlur);
+  cleanExam = () => {
+    document.removeEventListener('visibilitychange', onVis);
+    window.removeEventListener('blur', onBlur);
+    clearTimers();
   };
-  document.querySelectorAll('body *, html > *').forEach(scan);
-  const mo = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType !== 1 || ours(n)) return; scan(n); n.querySelectorAll('*').forEach(scan); })));
-  mo.observe(document.documentElement, { childList: true, subtree: true });
-  X.off.push(() => mo.disconnect());
 
-  // 3) Picture-in-Picture / jendela mengambang
-  on(document, 'enterpictureinpicture', () => violation('pip', 'Picture-in-Picture dibuka'));
-  if (window.documentPictureInPicture) on(window.documentPictureInPicture, 'enter', () => violation('pip', 'Jendela mengambang (PiP) dibuka'));
+  timers.push(setInterval(() => {
+    const now = Date.now() + S.serverOffset;
+    const rem = (S.session.endsAt || 0) - now;
+    const tb = $('#tBadge'); if (tb) tb.innerHTML = `${ic('timer', 'w-3 h-3')} ${fmtRemainMs(rem)}`;
+    if (rem <= -CONFIG.SUBMIT_GRACE_SEC * 1000) {
+      if (cleanExam) cleanExam();
+      api('finishExam', { sessionId: S.session.id, reason: 'timeout' }).finally(() => {
+        S.examsAt = 0; toast('Waktu ujian habis.', 'err'); viewSiswaDash();
+      });
+    }
+  }, 1000));
 
-  // 4) Layar kedua
-  if (window.screen && screen.addEventListener) on(screen, 'change', () => { if (screen.isExtended) violation('screen', 'Layar kedua terdeteksi'); });
-
-  // 5) Split-screen / jendela mengambang di HP & tablet (lebar jendela mengecil)
-  let base = null, rt = 0;
-  const measure = () => { base = window.innerWidth; };
-  setTimeout(measure, 800);
-  on(window, 'orientationchange', () => setTimeout(measure, 800));
-  on(window, 'resize', () => {
-    clearTimeout(rt);
-    rt = setTimeout(() => { if (X && X.state === 'run' && X.noFS && base && window.innerWidth < base * 0.85) violation('split', 'Ukuran layar mengecil (split-screen / jendela mengambang)'); }, 500);
-  });
+  timers.push(setInterval(async () => {
+    try {
+      const r = await api('heartbeat', { sessionId: S.session.id });
+      S.session = r.session;
+      const vb = $('#vBadge'); if (vb) { vb.className = `badge ${r.session.violations ? 'b-red' : 'b-slate'}`; vb.innerHTML = `${ic('shield-alert', 'w-3 h-3')} ${r.session.violations}/${r.session.max}`; }
+      if (r.session.status === 'Terkunci') { if (cleanExam) cleanExam(); viewLocked(); }
+      if (r.session.status === 'Selesai') { if (cleanExam) cleanExam(); S.examsAt = 0; viewSiswaDash(); }
+    } catch (e) {}
+  }, CONFIG.HEARTBEAT_MS));
 }
-function cleanupExam() { keepAwake(false); if (!X) return; X.off.forEach(f => f()); X.timers.forEach(clearInterval); X = null; }
 
-/* ---- lockout / selesai ---- */
-function showLockout(kind) {
-  if (!X) return; keepAwake(false); X.state = kind === 'time' ? 'done' : 'locked';
-  $('#frm')?.remove(); $('#pause')?.remove(); $('#warn')?.remove(); $('#lockout')?.remove(); X.link = '';
-  if (kind === 'time') { X.timers.forEach(clearInterval); X.timers = []; api('finishExam', { sessionId: X.sid, reason: 'timeout' }).catch(() => {}); sessionStorage.removeItem('cbt_exam'); if (inFS()) exitFS().catch(() => {}); }
-  const cheat = kind === 'cheat';
-  const el = document.createElement('div'); el.id = 'lockout';
-  el.className = 'pointer-events-auto fixed inset-0 z-[99] flex items-center justify-center p-6 text-center ' + (cheat ? 'bg-red-950' : 'bg-slate-950');
-  el.innerHTML = `<div class="enter max-w-lg"><div class="mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full ${cheat ? 'bg-red-500/20 text-red-300 danger-glow' : 'bg-amber-500/15 text-amber-300'}">${ic(cheat ? 'lock' : 'hourglass', 'w-12 h-12')}</div>
-    <h1 class="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">${cheat ? 'UJIAN TERKUNCI!' : 'WAKTU HABIS'}</h1>
-    <p class="mt-4 text-base leading-relaxed text-slate-200">${cheat ? 'Anda telah melebihi batas kecurangan yang diizinkan. Silakan hubungi proktor/pengawas ujian.' : 'Waktu ujian telah berakhir. Jawaban yang sudah Anda kirim lewat tombol Kirim pada formulir tersimpan. Jawaban yang belum dikirim tidak dapat diterima.'}</p>
-    ${cheat ? `<div class="mt-5 inline-flex items-center gap-2 rounded-full bg-black/30 px-4 py-2 text-xs text-red-200"><span class="pulse" style="--c:#F87171"></span> Menunggu proktor… halaman ini akan terbuka otomatis jika kunci dilepas</div>` : ''}
-    <div class="mt-8"><button id="lockout-out" class="btn btn-ghost">${ic('log-out', 'w-4 h-4')} Keluar</button></div></div>`;
-  $('#layer').appendChild(el); icons(); $('#lockout-out').onclick = () => logout(true);
+async function reportViolation(type, detail) {
+  if (!S.session || S.session.status !== 'Sedang Mengerjakan') return;
+  try {
+    const r = await api('logViolation', { sessionId: S.session.id, type, detail });
+    S.session = r.session;
+    const vb = $('#vBadge'); if (vb) { vb.className = `badge ${r.session.violations ? 'b-red' : 'b-slate'}`; vb.innerHTML = `${ic('shield-alert', 'w-3 h-3')} ${r.session.violations}/${r.session.max}`; icons(); }
+    if (r.session.status === 'Terkunci') { if (cleanExam) cleanExam(); viewLocked(); }
+    else toast(`Peringatan pelanggaran ${r.session.violations}/${r.session.max}`, 'err');
+  } catch (e) {}
 }
-async function resumeAfterUnlock() {
-  try { const r = await api('heartbeat', { sessionId: X.sid, wantLink: true }); X.link = r.link || ''; } catch (e) { return; }
-  $('#lockout')?.remove(); X.state = 'run'; X.lastV = Date.now() + 3000; renderExam(); if (CONFIG.KEEP_AWAKE) keepAwake(true);
-  toast('Proktor membuka kunci ujian. Silakan lanjutkan.', 'ok', 5000);
-  if (!inFS()) showPause();
-}
-function confirmFinish() {
-  if (!X || X.state !== 'run') return;
-  modal({ title: 'Akhiri ujian?', icon: 'flag', tone: 'red', body: 'Pastikan Anda sudah menekan tombol <b>Kirim</b> pada formulir. Setelah diakhiri, Anda tidak dapat masuk kembali.',
-    actions: [{ label: 'Kembali ke soal', cls: 'btn-ghost' }, { label: 'Ya, akhiri ujian', cls: 'btn-red', fn: async () => { try { await api('finishExam', { sessionId: X.sid }); } catch (e) { toast(e.message, 'err'); return; } endExam(); } }] });
-}
-function endExam() {
-  keepAwake(false);
-  if (!X) return; X.state = 'done'; X.timers.forEach(clearInterval); X.timers = []; sessionStorage.removeItem('cbt_exam');
-  if (inFS()) exitFS().catch(() => {});
-  $('#frm')?.remove(); $('#pause')?.remove();
-  const el = document.createElement('div'); el.id = 'lockout'; el.className = 'pointer-events-auto fixed inset-0 z-[99] flex items-center justify-center bg-slate-950 p-6 text-center';
-  el.innerHTML = `<div class="enter max-w-md"><div class="mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full bg-emerald-500/15 text-emerald-300">${ic('check-circle-2', 'w-12 h-12')}</div>
-    <h1 class="text-3xl font-extrabold text-white">Ujian selesai</h1><p class="mt-3 text-slate-300">Terima kasih, ${esc(S.user.nama)}. Pengerjaan Anda telah dicatat.</p>
-    <button id="lockout-out" class="btn btn-green mt-8">${ic('log-out', 'w-4 h-4')} Keluar</button></div>`;
-  $('#layer').appendChild(el); icons(); $('#lockout-out').onclick = () => logout(true);
-}
-function timeUp() { showLockout('time'); }
 
-/* =====================================================================
-   E. DASHBOARD ADMIN
-   ===================================================================== */
-const A = { tab: 'exam', edit: null, filter: '', sessions: [], logs: [] };
+function viewLocked() {
+  clearTimers();
+  document.body.classList.remove('in-exam');
+  const s = S.session;
+  app.innerHTML = `<div class="grid min-h-screen place-items-center px-5 py-10">
+    <div class="glass glow enter w-full max-w-md rounded-[2rem] p-8 text-center">
+      <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-red-500/20 text-red-400 ring-1 ring-red-400/30">${ic('lock', 'w-8 h-8')}</div>
+      <h2 class="mt-4 text-2xl font-extrabold text-white">Ujian Terkunci</h2>
+      <p class="mt-2 text-sm leading-relaxed text-slate-300">${esc(s.note || 'Anda melebihi batas pelanggaran. Hubungi guru/proktor untuk membuka kembali.')}</p>
+      <div class="mt-6 flex flex-col gap-2.5">
+        <button id="chk" class="btn btn-primary w-full py-3">${ic('refresh-cw', 'w-4 h-4')} Cek Status</button>
+        <button id="home" class="btn btn-ghost w-full py-3">Kembali ke Dashboard</button>
+      </div>
+    </div>
+  </div>`;
+  icons();
+  const check = async () => {
+    try {
+      const r = await api('heartbeat', { sessionId: S.session.id, wantLink: true });
+      S.session = r.session;
+      if (r.session.status === 'Sedang Mengerjakan') {
+        if (r.link) S.exam.link = r.link;
+        toast('Ujian telah dibuka kembali.', 'ok'); viewExam();
+      } else if (r.session.status === 'Selesai') {
+        S.examsAt = 0; viewSiswaDash();
+      } else {
+        toast('Masih terkunci.', 'info');
+      }
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#chk').onclick = check;
+  $('#home').onclick = () => { S.examsAt = 0; viewSiswaDash(); };
+  lockTimer = setInterval(check, 10000);
+}
 
+/* ==================== E. DASHBOARD GURU / ADMIN ==================== */
 function viewAdmin() {
-  clearTimers(); document.body.classList.remove('in-exam');
+  clearTimers();
+  document.body.classList.remove('in-exam');
   const u = S.user;
-  app.innerHTML = `<div class="mx-auto min-h-screen max-w-6xl px-5 py-6">
-    <header class="mb-6 flex flex-wrap items-center justify-between gap-3">${brand('Admin')}
-      <div class="flex items-center gap-3"><div class="text-right text-xs"><div class="font-bold text-white">${esc(u.nama)}</div><div class="text-slate-400">${esc(u.school)}</div></div><button id="out" class="btn btn-ghost text-sm">${ic('log-out', 'w-4 h-4')} Keluar</button></div></header>
-    <nav class="mb-6 flex gap-2 overflow-x-auto">${[['exam', 'settings-2', 'Pengaturan ujian'], ['monitor', 'activity', 'Monitoring real-time'], ['log', 'scroll-text', 'Log pelanggaran']].map(t => `<button data-tab="${t[0]}" class="btn ${A.tab === t[0] ? 'btn-primary' : 'btn-ghost'} whitespace-nowrap text-sm">${ic(t[1], 'w-4 h-4')} ${t[2]}</button>`).join('')}</nav>
-    <div id="panel" class="enter"></div></div>`;
+  app.innerHTML = `<div class="mx-auto min-h-screen max-w-6xl px-5 py-7">
+    <header class="glass enter mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl px-5 py-3.5">
+      ${brand(u.nama + ' · ' + (u.wildcard ? 'Semua Sekolah' : u.school))}
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button data-tab="mon" class="tab ${A.tab === 'mon' ? 'active' : ''}">${ic('activity', 'w-4 h-4')} Monitoring</button>
+        <button data-tab="exam" class="tab ${A.tab === 'exam' ? 'active' : ''}">${ic('settings', 'w-4 h-4')} Pengaturan Ujian</button>
+        <button data-tab="log" class="tab ${A.tab === 'log' ? 'active' : ''}">${ic('shield-alert', 'w-4 h-4')} Log</button>
+        <button id="out" class="btn btn-ghost ml-1 px-3 py-2 text-xs">${ic('log-out', 'w-4 h-4')} Keluar</button>
+      </div>
+    </header>
+    <div id="panel" class="enter-delay-1"></div>
+  </div>`;
   $('#out').onclick = () => logout();
-  app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { A.tab = b.dataset.tab; viewAdmin(); icons(); });
-  ({ exam: panelExam, monitor: panelMonitor, log: panelLog })[A.tab]();
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+    A.tab = b.dataset.tab;
+    if (A.tab !== 'log') A.logSid = '';
+    viewAdmin();
+  });
+  if (A.tab === 'exam') panelExam();
+  else if (A.tab === 'log') panelLogs();
+  else panelMonitor();
+  icons();
 }
 
-/* ---- Pengaturan ujian ---- */
 function panelExam() {
-  const u = S.user, e = A.edit || { id: '', school: u.wildcard ? '' : u.school, name: '', link: '', max: 3, duration: 90, status: 'Aktif' };
+  const u = S.user, e = A.edit || { id: '', school: u.wildcard ? '' : u.school, kelas: 'Semua', name: '', link: '', max: 3, duration: 90, status: 'Aktif' };
   $('#panel').innerHTML = `<div class="grid gap-6 lg:grid-cols-5">
-    <form id="f" class="glass glow rounded-3xl p-6 lg:col-span-2"><h3 class="mb-4 flex items-center gap-2 font-bold text-white">${ic(e.id ? 'pencil' : 'plus-circle', 'w-5 h-5 text-indigo-300')} ${e.id ? 'Ubah ujian' : 'Ujian baru'}</h3>
+    <form id="f" class="glass glow rounded-3xl p-6 lg:col-span-2">
+      <h3 class="mb-4 flex items-center gap-2 font-bold text-white">${ic(e.id ? 'pencil' : 'plus-circle', 'w-5 h-5 text-indigo-300')} ${e.id ? 'Ubah ujian' : 'Ujian baru'}</h3>
       <div id="err" class="mb-3 hidden items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"></div>
       <div class="space-y-3.5">
         <div><label class="lbl">Nama sekolah</label><input id="e_school" list="sch" class="input" value="${esc(e.school)}" ${u.wildcard ? '' : 'readonly'}><datalist id="sch">${S.schools.map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>
+        <div><label class="lbl">Kelas target (kosong / "Semua" untuk semua kelas)</label><input id="e_kelas" list="kls" class="input" placeholder="Semua" value="${esc(e.kelas || 'Semua')}"><datalist id="kls"><option value="Semua"></datalist></div>
         <div><label class="lbl">Nama ujian</label><input id="e_name" class="input" placeholder="PAS Informatika Kelas 12" value="${esc(e.name)}"></div>
         <div><label class="lbl">Link Google Form (URL atau kode iframe)</label><textarea id="e_link" rows="2" class="input" placeholder="https://docs.google.com/forms/d/e/…/viewform">${esc(e.link)}</textarea></div>
         <div class="grid grid-cols-2 gap-3"><div><label class="lbl">Batas pelanggaran</label><input id="e_max" type="number" min="1" max="50" class="input" value="${e.max}"></div><div><label class="lbl">Durasi (menit)</label><input id="e_dur" type="number" min="1" max="600" class="input" value="${e.duration}"></div></div>
         <div><label class="lbl">Status</label><select id="e_status" class="input"><option ${e.status === 'Aktif' ? 'selected' : ''}>Aktif</option><option ${e.status === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option></select></div>
       </div>
       <div class="mt-5 flex gap-2"><button class="btn btn-primary flex-1" id="save">${ic('save', 'w-4 h-4')} Simpan & sinkronkan</button>${e.id ? `<button type="button" id="cancel" class="btn btn-ghost">Batal</button>` : ''}</div>
-      <p class="mt-3 text-xs text-slate-500">Perubahan langsung ditulis ke sheet “Pengaturan Ujian”. Pastikan Google Form tidak mewajibkan login dan tidak membatasi satu respons.</p></form>
-    <section class="glass rounded-3xl p-6 lg:col-span-3"><div class="mb-4 flex items-center justify-between"><h3 class="font-bold text-white">Daftar ujian</h3><button id="rl" class="btn btn-ghost px-3 py-1.5 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')} Muat ulang</button></div>
-      <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Sekolah</th><th>Ujian</th><th>Batas</th><th>Durasi</th><th>Status</th><th></th></tr></thead><tbody id="exrows"></tbody></table></div></section></div>`;
+      <p class="mt-3 text-xs text-slate-500">Perubahan langsung ditulis ke sheet “Pengaturan Ujian”. Pastikan Google Form tidak mewajibkan login dan tidak membatasi satu respons.</p>
+    </form>
+    <section class="glass rounded-3xl p-6 lg:col-span-3">
+      <div class="mb-4 flex items-center justify-between"><h3 class="font-bold text-white">Daftar ujian</h3><button id="rl" class="btn btn-ghost px-3 py-1.5 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')} Muat ulang</button></div>
+      <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Sekolah</th><th>Ujian</th><th>Batas</th><th>Durasi</th><th>Status</th><th></th></tr></thead><tbody id="exrows"></tbody></table></div>
+    </section></div>`;
+  api('getClasses', { school: u.wildcard ? '' : u.school }).then(r => {
+    const dl = $('#kls'); if (!dl || !r.classes) return;
+    dl.innerHTML = '<option value="Semua">' + r.classes.map(k => `<option value="${esc(k)}">`).join('');
+  }).catch(() => {});
   drawExamRows(); icons();
   $('#cancel') && ($('#cancel').onclick = () => { A.edit = null; panelExam(); icons(); });
   $('#rl').onclick = async () => { try { S.exams = (await api('getExams')).exams; drawExamRows(); icons(); toast('Data dimuat ulang dari Google Sheets.', 'ok'); } catch (e) { toast(e.message, 'err'); } };
   $('#f').onsubmit = async ev => {
     ev.preventDefault(); setErr(''); const b = $('#save'); b.disabled = true;
-    const exam = { id: e.id, school: $('#e_school').value.trim(), name: $('#e_name').value.trim(), link: $('#e_link').value.trim(), max: $('#e_max').value, duration: $('#e_dur').value, status: $('#e_status').value };
+    const exam = { id: e.id, school: $('#e_school').value.trim(), kelas: $('#e_kelas').value.trim() || 'Semua', name: $('#e_name').value.trim(), link: $('#e_link').value.trim(), max: $('#e_max').value, duration: $('#e_dur').value, status: $('#e_status').value };
     try { const r = await api('saveExam', { exam }); S.exams = r.exams; A.edit = null; toast('Tersimpan & tersinkron ke Google Sheets.', 'ok'); panelExam(); icons(); }
     catch (er) { setErr(er.message); b.disabled = false; }
   };
 }
+
 function drawExamRows() {
   const tb = $('#exrows'); if (!tb) return;
-  tb.innerHTML = S.exams.length ? S.exams.map(e => `<tr><td>${esc(e.school)}</td><td><div class="font-semibold text-white">${esc(e.name)}</div><div class="text-xs text-slate-500">${esc(e.id)}</div></td><td>${e.max}×</td><td>${e.duration}′</td>
+  tb.innerHTML = S.exams.length ? S.exams.map(e => `<tr><td>${esc(e.school)}</td><td><div class="font-semibold text-white">${esc(e.name)}</div><div class="text-xs text-slate-500">${esc(e.id)} · Kelas: ${esc(e.kelas || 'Semua')}</div></td><td>${e.max}×</td><td>${e.duration}′</td>
     <td><span class="badge ${e.status === 'Aktif' ? 'b-green' : 'b-slate'}">${e.status}</span></td>
     <td class="whitespace-nowrap text-right"><button data-edit="${esc(e.id)}" class="btn btn-ghost px-2.5 py-1.5 text-xs">${ic('pencil', 'w-3.5 h-3.5')}</button> <button data-del="${esc(e.id)}" class="btn btn-ghost px-2.5 py-1.5 text-xs text-red-300">${ic('trash-2', 'w-3.5 h-3.5')}</button></td></tr>`).join('')
-    : `<tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada ujian. Buat ujian pertama di formulir sebelah kiri.</td></tr>`;
+    : `<tr><td colspan="6" class="py-10 text-center text-slate-500">Belum ada ujian. Buat ujian pertama di formulir sebelah kiri.</td></tr>`;
   tb.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { A.edit = S.exams.find(e => e.id === b.dataset.edit); panelExam(); icons(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   tb.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
     const ex = S.exams.find(e => e.id === b.dataset.del);
@@ -820,39 +780,66 @@ function drawExamRows() {
   });
 }
 
-/* ---- Monitoring ---- */
 function panelMonitor() {
-  $('#panel').innerHTML = `<div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4" id="stats"></div>
-    <section class="glass rounded-3xl p-6"><div class="mb-4 flex flex-wrap items-center justify-between gap-3"><h3 class="flex items-center gap-2 font-bold text-white"><span class="pulse"></span> Monitoring real-time</h3>
-      <div class="flex gap-2"><select id="flt" class="input !w-auto !py-2 text-sm"><option value="">Semua ujian</option>${S.exams.map(e => `<option value="${esc(e.id)}" ${A.filter === e.id ? 'selected' : ''}>${esc(e.name)} — ${esc(e.school)}</option>`).join('')}</select>
-      <button id="unlockAll" class="btn btn-green px-3 text-xs">${ic('lock-open', 'w-3.5 h-3.5')} Buka semua kunci</button><button id="rl" class="btn btn-ghost px-3 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')}</button></div></div>
-    <div class="mb-3 flex flex-wrap gap-2"><input id="q" class="input !w-auto min-w-[12rem] flex-1 !py-2 text-sm" placeholder="Cari nama / nomor peserta…" value="${esc(A.q || '')}"><select id="stf" class="input !w-auto !py-2 text-sm"><option value="">Semua status</option><option>Sedang Mengerjakan</option><option>Terkunci</option><option>Selesai</option></select></div>
-    <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Siswa</th><th>Kelas</th><th>Ujian</th><th>Pelanggaran</th><th>Status</th><th>Aktif terakhir</th><th>Sisa waktu</th><th></th></tr></thead><tbody id="mrows"></tbody></table></div><div id="more" class="mt-3 text-center"></div></section>`;
-  A.limit = 100; A.stf = A.stf || '';
+  $('#panel').innerHTML = `<div class="mb-4 grid grid-cols-2 gap-3.5 sm:grid-cols-4" id="stats"></div>
+    <section class="glass glow rounded-3xl p-6">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 class="flex items-center gap-2 font-bold text-white"><span class="pulse"></span> Monitoring real-time</h3>
+        <div class="flex flex-wrap gap-2">
+          <select id="flt" class="input !w-auto !py-2 text-sm"><option value="">Semua ujian</option>${S.exams.map(e => `<option value="${esc(e.id)}" ${A.filter === e.id ? 'selected' : ''}>${esc(e.name)} — ${esc(e.school)}</option>`).join('')}</select>
+          <button id="unlockAll" class="btn btn-green px-3.5 py-2 text-xs">${ic('lock-open', 'w-3.5 h-3.5')} Buka semua kunci</button>
+          <button id="rl" class="btn btn-ghost px-3 py-2 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')}</button>
+        </div>
+      </div>
+      <div class="mb-4 flex flex-wrap gap-2">
+        <input id="q" class="input !w-auto min-w-[12rem] flex-1 !py-2 text-sm" placeholder="Cari nama / nomor peserta…" value="${esc(A.q || '')}">
+        <select id="klf" class="input !w-auto !py-2 text-sm"><option value="">Semua kelas</option></select>
+        <select id="stf" class="input !w-auto !py-2 text-sm"><option value="">Semua status</option><option>Sedang Mengerjakan</option><option>Terkunci</option><option>Selesai</option></select>
+      </div>
+      <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Siswa</th><th>Kelas</th><th>Ujian</th><th>Pelanggaran</th><th>Status</th><th>Aktif terakhir</th><th>Sisa waktu</th><th></th></tr></thead><tbody id="mrows"></tbody></table></div>
+      <div id="more" class="mt-3 text-center"></div>
+    </section>`;
+  A.limit = 100; A.stf = A.stf || ''; A.klf = A.klf || '';
   let qt; $('#q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { A.q = e.target.value.trim().toLowerCase(); A.limit = 100; drawMonitor(); }, 250); };
   $('#stf').value = A.stf; $('#stf').onchange = e => { A.stf = e.target.value; A.limit = 100; drawMonitor(); };
+  $('#klf').value = A.klf; $('#klf').onchange = e => { A.klf = e.target.value; A.limit = 100; drawMonitor(); };
+  api('getClasses', { school: S.user.wildcard ? '' : S.user.school }).then(r => {
+    const el = $('#klf'); if (!el || !r.classes) return;
+    el.innerHTML = '<option value="">Semua kelas</option>' + r.classes.map(k => `<option value="${esc(k)}" ${A.klf === k ? 'selected' : ''}>${esc(k)}</option>`).join('');
+  }).catch(() => {});
   $('#flt').onchange = e => { A.filter = e.target.value; loadMonitor(); };
   $('#rl').onclick = loadMonitor; $('#unlockAll').onclick = () => unlockModal({ all: true }); loadMonitor(); icons();
   timers.push(setInterval(() => { if (!document.hidden) loadMonitor(); }, CONFIG.MONITOR_MS));
 }
+
 async function loadMonitor() {
-  try { const r = await api('getMonitor', { examId: A.filter || undefined }); A.sessions = r.sessions; A.serverNow = r.serverNow; drawMonitor(); } catch (e) { if (Date.now() - (A.errAt || 0) > 30000) { A.errAt = Date.now(); toast(e.message, 'err'); } }
+  try {
+    const r = await api('getMonitor', { examId: A.filter });
+    A.sessions = r.sessions || [];
+    A.serverNow = r.serverNow || Date.now();
+    drawMonitor();
+  } catch (e) { toast(e.message, 'err'); }
 }
+
 function drawMonitor() {
   const L = A.sessions, tb = $('#mrows'); if (!tb) return;
-  const F = L.filter(s => (!A.stf || s.status === A.stf) && (!A.q || (s.nama + ' ' + s.nomor).toLowerCase().includes(A.q))), V = F.slice(0, A.limit || 100);
+  const F = L.filter(s => (!A.stf || s.status === A.stf) && (!A.klf || s.kelas === A.klf) && (!A.q || (s.nama + ' ' + s.nomor).toLowerCase().includes(A.q))), V = F.slice(0, A.limit || 100);
   const c = { run: L.filter(s => s.status === 'Sedang Mengerjakan').length, lock: L.filter(s => s.status === 'Terkunci').length, done: L.filter(s => s.status === 'Selesai').length };
-  $('#stats').innerHTML = [['Total peserta', L.length, 'users', 'text-slate-200'], ['Mengerjakan', c.run, 'pencil-line', 'text-indigo-300'], ['Terkunci', c.lock, 'lock', 'text-red-300'], ['Selesai', c.done, 'check-circle-2', 'text-emerald-300']]
-    .map(x => `<div class="glass rounded-2xl p-4"><div class="flex items-center gap-2 text-xs text-slate-400">${ic(x[2], 'w-4 h-4')} ${x[0]}</div><div class="mt-1 text-3xl font-extrabold ${x[3]}">${x[1]}</div></div>`).join('');
+  $('#stats').innerHTML = [
+    ['Total peserta', L.length, 'users', 'text-slate-100', 'from-slate-500/20 to-slate-800/10'],
+    ['Mengerjakan', c.run, 'pencil-line', 'text-indigo-300', 'from-indigo-500/20 to-indigo-900/10'],
+    ['Terkunci', c.lock, 'lock', 'text-red-300', 'from-red-500/20 to-red-900/10'],
+    ['Selesai', c.done, 'check-circle-2', 'text-emerald-300', 'from-emerald-500/20 to-emerald-900/10']
+  ].map(x => `<div class="glass card-lift rounded-2xl bg-gradient-to-br ${x[4]} p-4"><div class="flex items-center gap-2 text-xs font-medium text-slate-400">${ic(x[2], 'w-4 h-4')} ${x[0]}</div><div class="mt-1.5 text-3xl font-extrabold tabular-nums ${x[3]}">${x[1]}</div></div>`).join('');
   tb.innerHTML = V.length ? V.map(s => {
     const b = s.status === 'Terkunci' ? 'b-red' : s.status === 'Selesai' ? 'b-green' : 'b-indigo';
-    return `<tr><td><div class="flex items-center gap-2"><span class="dot" style="background:${s.online ? '#10B981' : '#64748B'}"></span><div><div class="font-semibold text-white">${esc(s.nama)}</div><div class="text-xs text-slate-500">${esc(s.nomor)}${s.school ? ' · ' + esc(s.school) : ''}</div></div></div></td>
+    return `<tr><td><div class="flex items-center gap-2.5"><span class="dot" style="background:${s.online ? '#10B981' : '#64748B'}"></span><div><div class="font-semibold text-white">${esc(s.nama)}</div><div class="text-xs text-slate-500">${esc(s.nomor)}${s.school ? ' · ' + esc(s.school) : ''}</div></div></div></td>
       <td>${esc(s.kelas)}</td><td class="max-w-[12rem] truncate">${esc(s.examName)}</td><td><span class="badge ${s.violations ? 'b-red' : 'b-slate'}">${s.violations}</span></td>
       <td><span class="badge ${b}">${esc(s.status)}</span>${s.note ? `<div class="mt-0.5 max-w-[14rem] truncate text-[11px] text-slate-500" title="${esc(s.note)}">${esc(s.note)}</div>` : ''}</td><td class="text-slate-400">${fmtClock(s.last)}</td><td class="whitespace-nowrap tabular-nums ${s.end - A.serverNow <= 0 ? 'text-red-300' : 'text-slate-300'}">${remain(s)}</td>
       <td class="whitespace-nowrap text-right">${s.status !== 'Sedang Mengerjakan' ? `<button data-op="unlock" data-id="${s.id}" class="btn ${s.status === 'Terkunci' ? 'btn-green' : 'btn-ghost'} px-2.5 py-1.5 text-xs">${s.status === 'Terkunci' ? 'Buka kunci' : 'Buka lagi'}</button>` : ''}
         ${s.status === 'Sedang Mengerjakan' ? `<button data-op="lock" data-id="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs text-red-300">Kunci</button><button data-op="finish" data-id="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs">Selesai</button>` : ''}
         <button data-log="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs" title="Lihat log">Log</button></td></tr>`;
-  }).join('') : `<tr><td colspan="8" class="py-10 text-center text-slate-500">${L.length ? 'Tidak ada hasil untuk filter ini.' : 'Belum ada siswa yang memulai ujian.'}</td></tr>`;
+  }).join('') : `<tr><td colspan="8" class="py-12 text-center text-slate-500">${L.length ? 'Tidak ada hasil untuk filter ini.' : 'Belum ada siswa yang memulai ujian.'}</td></tr>`;
   const more = $('#more'); if (more) { more.innerHTML = F.length > V.length ? `<button id="moreb" class="btn btn-ghost text-sm">Tampilkan 100 lagi (${V.length} dari ${F.length})</button>` : (F.length > 100 ? `<span class="text-xs text-slate-500">Menampilkan semua ${F.length} peserta</span>` : ''); const mb = $('#moreb'); if (mb) mb.onclick = () => { A.limit += 100; drawMonitor(); }; }
   tb.querySelectorAll('[data-op]').forEach(b => b.onclick = async () => {
     if (b.dataset.op === 'unlock') { const s = A.sessions.find(x => x.id === b.dataset.id); return unlockModal({ id: s.id, nama: s.nama }); }
@@ -863,121 +850,68 @@ function drawMonitor() {
   icons();
 }
 
-function remain(s) {
-  if (s.status === 'Selesai') return '-';
-  const left = (s.end - (A.serverNow || Date.now())) / 1000;
-  return left <= 0 ? 'Habis' : fmtTime(left);
-}
 function unlockModal({ id, nama, all }) {
   modal({
-    title: all ? 'Buka semua kunci?' : 'Buka kunci ' + nama + '?', icon: 'lock-open', tone: 'green',
-    body: `<div class="mt-3 space-y-3"><div><label class="lbl">Tambah waktu (menit)</label><input id="u_extra" type="number" min="0" max="240" value="0" class="input"></div>
-      <label class="flex cursor-pointer items-start gap-2 text-sm"><input id="u_reset" type="checkbox" checked class="mt-1 h-4 w-4 accent-emerald-500"> Reset hitungan pelanggaran ke 0</label>
-      <p class="text-xs text-slate-400">Jika tidak direset, siswa hanya punya 1 kesempatan lagi sebelum terkunci kembali. Jika sisa waktu siswa sudah habis, isi tambah waktu minimal 1 menit.</p></div>`,
-    actions: [{ label: 'Batal' }, { label: 'Buka kunci', cls: 'btn-green', fn: async () => {
-      const extraMinutes = +$('#u_extra').value || 0, resetViolations = $('#u_reset').checked;
+    title: all ? 'Buka semua kunci' : `Buka ujian: ${nama}`,
+    icon: 'lock-open', tone: 'green',
+    body: `<div class="space-y-3">
+      <div><label class="lbl">Tambah waktu (menit, wajib ≥ 1 jika waktu habis)</label><input id="um_ext" type="number" min="0" max="240" value="0" class="input" /></div>
+      <label class="flex items-center gap-2 text-xs text-slate-300"><input id="um_rst" type="checkbox" checked class="accent-indigo-500" /> Reset hitungan pelanggaran ke 0</label>
+    </div>`,
+    actions: [{ label: 'Batal' }, { label: 'Buka sekarang', cls: 'btn-green', fn: async (w) => {
+      const extraMinutes = parseInt($('#um_ext', w).value, 10) || 0;
+      const resetViolations = $('#um_rst', w).checked;
       try {
-        const r = await api('resetSession', all ? { op: 'unlockAll', examId: A.filter || undefined, extraMinutes, resetViolations } : { op: 'unlock', sessionId: id, extraMinutes, resetViolations });
-        toast(all ? r.unlocked + ' siswa dibuka kuncinya' + (r.skipped ? ', ' + r.skipped + ' dilewati (waktu habis, tambah menit)' : '') + '.' : 'Kunci dibuka. Layar siswa akan lanjut otomatis dalam beberapa detik.', 'ok', 6000);
+        if (all) {
+          const r = await api('resetSession', { op: 'unlockAll', examId: A.filter, extraMinutes, resetViolations });
+          toast(`Berhasil membuka ${r.unlocked} siswa (dilewati: ${r.skipped}).`, 'ok');
+        } else {
+          await api('resetSession', { sessionId: id, op: 'unlock', extraMinutes, resetViolations });
+          toast('Kunci berhasil dibuka.', 'ok');
+        }
         loadMonitor();
-      } catch (e) { toast(e.message, 'err', 6000); }
-    } }]
+      } catch (e) { toast(e.message, 'err'); return false; }
+    }}]
   });
 }
 
-/* ---- Log ---- */
-async function panelLog() {
-  $('#panel').innerHTML = `<section class="glass rounded-3xl p-6"><div class="mb-4 flex items-center justify-between"><h3 class="font-bold text-white">Log pelanggaran ${A.logSid ? '<span class="badge b-indigo ml-2">sesi ' + esc(A.logSid) + '</span>' : ''}</h3>${A.logSid ? `<button id="all" class="btn btn-ghost px-3 py-1.5 text-xs">Tampilkan semua</button>` : ''}</div>
-    <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Waktu</th><th>Siswa</th><th>Jenis</th><th>Detail</th><th>Ke-</th></tr></thead><tbody id="lrows"><tr><td colspan="5" class="py-8 text-center text-slate-500">Memuat…</td></tr></tbody></table></div></section>`;
-  $('#all') && ($('#all').onclick = () => { A.logSid = null; viewAdmin(); icons(); });
-  try {
-    const r = await api('getLogs', { sessionId: A.logSid || undefined });
-    $('#lrows').innerHTML = r.logs.length ? r.logs.map(l => `<tr><td class="whitespace-nowrap text-slate-400">${l.time ? new Date(l.time).toLocaleString('id-ID') : '-'}</td><td><div class="font-semibold text-white">${esc(l.nama)}</div><div class="text-xs text-slate-500">${esc(l.nomor)}</div></td><td><span class="badge b-red">${esc(l.type)}</span></td><td>${esc(l.detail)}</td><td>${esc(l.n)}</td></tr>`).join('')
-      : `<tr><td colspan="5" class="py-8 text-center text-slate-500">Belum ada pelanggaran tercatat.</td></tr>`;
-  } catch (e) { $('#lrows').innerHTML = `<tr><td colspan="5" class="py-8 text-center text-red-300">${esc(e.message)}</td></tr>`; }
+async function panelLogs() {
+  $('#panel').innerHTML = `<section class="glass glow rounded-3xl p-6">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <h3 class="flex items-center gap-2 font-bold text-white">${ic('shield-alert', 'w-5 h-5 text-red-300')} Log Pelanggaran</h3>
+      <div class="flex gap-2">
+        ${A.logSid ? `<button id="clrLog" class="btn btn-ghost px-3 py-1.5 text-xs">Tampilkan semua</button>` : ''}
+        <button id="rlLog" class="btn btn-ghost px-3 py-1.5 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')} Muat ulang</button>
+      </div>
+    </div>
+    <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Waktu</th><th>Siswa</th><th>Jenis</th><th>Detail</th><th>Ke</th></tr></thead><tbody id="lrows"></tbody></table></div>
+  </section>`;
+  $('#rlLog').onclick = loadLogs;
+  if ($('#clrLog')) $('#clrLog').onclick = () => { A.logSid = ''; panelLogs(); };
+  loadLogs(); icons();
 }
 
-/* =====================================================================
-   MODE DEMO (tanpa backend) — meniru perilaku Code.gs
-   ===================================================================== */
-async function mockApi(a, p) {
-  await sleep(220);
-  const K = 'cbt_demo';
-  const db = JSON.parse(localStorage.getItem(K) || 'null') || {
-    exams: [{ id: 'UJ-DEMO', school: 'SMA NUGRAHA BANDUNG', name: 'PAS Informatika Kelas 12', max: 3, duration: 60, status: 'Aktif',
-      link: 'data:text/html;charset=utf-8,' + encodeURIComponent('<body style="font-family:sans-serif;padding:40px;background:#f4f0ff"><h2>Formulir Demo</h2><p>Di sini Google Form Anda akan tampil.</p><p>1. Apa kepanjangan CPU?</p><input style="padding:8px;width:300px"></body>') }],
-    sessions: [], logs: []
-  };
-  const save = () => localStorage.setItem(K, JSON.stringify(db));
-  const now = Date.now();
-  const students = [{ school: 'SMA NUGRAHA BANDUNG', nomor: '1001', nama: 'Budi Santoso', kelas: 'XII IPA 1', pw: '123456' }, { school: 'SMA Nusantara', nomor: '2001', nama: 'Sari Dewi', kelas: 'XII IPS 2', pw: '123456' }];
-  const tok = p.token || S.token || '';
-  const me = () => { try { return JSON.parse(atob(tok.split('.')[1])); } catch (e) { throw new Error('Sesi login berakhir. Silakan login ulang.'); } };
-  const mk = u => 'T.' + btoa(JSON.stringify(u));
-  const st = s => ({ id: s.id, status: s.status, violations: s.violations, max: (db.exams.find(e => e.id === s.examId) || {}).max || 3, endsAt: s.end, serverNow: Date.now(), note: s.note });
-  const expire = s => { if (s.status === 'Sedang Mengerjakan' && now > s.end + 3000) { s.status = 'Selesai'; s.note = 'Waktu habis'; } };
-  const sess = id => { const s = db.sessions.find(x => x.id === id); if (!s) throw new Error('Sesi tidak ditemukan.'); expire(s); return s; };
-  const adminExams = u => db.exams.filter(e => u.wildcard || e.school === u.school);
-  let out;
-  switch (a) {
-    case 'getSchools': out = { schools: ['SMA NUGRAHA BANDUNG', 'SMA Nusantara'] }; break;
-    case 'loginSiswa': { const s = students.find(x => x.school === p.school && x.nomor === p.nomor && x.pw === p.password); if (!s) throw new Error('Nomor peserta atau password salah.');
-      const u = { role: 'siswa', school: s.school, nomor: s.nomor, nama: s.nama, kelas: s.kelas }; S.token = mk(u); out = { token: S.token, user: u, exams: [] }; break; }
-    case 'loginAdmin': { if (!(p.username === 'admin' && p.password === 'admin')) throw new Error('Username/NIP atau password salah.');
-      const u = { role: 'admin', school: 'SEMUA', nama: 'Guru Demo', username: 'admin', wildcard: true }; S.token = mk(u); out = { token: S.token, user: u, exams: db.exams, schools: ['SMA NUGRAHA BANDUNG', 'SMA Nusantara'] }; break; }
-    case 'getExams': { const u = me(); out = { exams: u.role === 'admin' ? adminExams(u) : db.exams.filter(e => e.school === u.school && e.status === 'Aktif').map(e => { const s = db.sessions.find(x => x.nomor === u.nomor && x.examId === e.id); if (s) expire(s); return { ...e, link: undefined, myStatus: s ? s.status : null }; }) }; break; }
-    case 'startExam': { const u = me(), e = db.exams.find(x => x.id === p.examId); if (!e || e.status !== 'Aktif') throw new Error('Ujian sedang tidak aktif.');
-      let s = db.sessions.find(x => x.nomor === u.nomor && x.examId === e.id);
-      if (!s) { s = { id: Math.random().toString(36).slice(2, 10), school: u.school, nomor: u.nomor, nama: u.nama, kelas: u.kelas, examId: e.id, examName: e.name, start: now, end: now + e.duration * 60000, violations: 0, status: 'Sedang Mengerjakan', last: now, note: 'Mulai' }; db.sessions.push(s); }
-      expire(s); if (s.status === 'Selesai') throw new Error('Anda sudah menyelesaikan ujian ini.'); s.last = now;
-      out = { session: st(s), exam: { id: e.id, name: e.name, school: e.school, duration: e.duration, max: e.max, link: s.status === 'Sedang Mengerjakan' ? e.link : undefined } }; break; }
-    case 'heartbeat': { const s = sess(p.sessionId); s.last = now; out = { session: st(s), link: s.status === 'Sedang Mengerjakan' && p.wantLink ? db.exams.find(e => e.id === s.examId).link : undefined }; break; }
-    case 'logViolation': { const s = sess(p.sessionId), e = db.exams.find(x => x.id === s.examId);
-      if (s.status === 'Sedang Mengerjakan') { s.violations++; db.logs.push({ time: now, sessionId: s.id, nomor: s.nomor, nama: s.nama, type: p.type, detail: p.detail, n: s.violations }); if (s.violations >= e.max) { s.status = 'Terkunci'; s.note = 'Terkunci otomatis: melebihi batas pelanggaran'; } }
-      out = { session: st(s) }; break; }
-    case 'finishExam': { const s = sess(p.sessionId); s.status = 'Selesai'; s.note = p.reason === 'timeout' ? 'Waktu habis' : 'Selesai oleh siswa'; out = { session: st(s) }; break; }
-    case 'saveExam': { me(); const e = p.exam; if (!e.school || !e.name) throw new Error('Nama sekolah dan nama ujian wajib diisi.');
-      if (!/^(https:\/\/docs\.google\.com\/forms\/|data:)/i.test((e.link.match(/src=["']([^"']+)["']/i) || [0, e.link])[1])) throw new Error('Link harus berupa Google Form (https://docs.google.com/forms/...).');
-      const row = { id: e.id || 'UJ-' + Date.now().toString(36).toUpperCase(), school: e.school, name: e.name, link: (e.link.match(/src=["']([^"']+)["']/i) || [0, e.link])[1], max: +e.max || 3, duration: +e.duration || 60, status: e.status };
-      const i = db.exams.findIndex(x => x.id === row.id); i > -1 ? db.exams[i] = row : db.exams.push(row); out = { id: row.id, exams: db.exams }; break; }
-    case 'deleteExam': db.exams = db.exams.filter(e => e.id !== p.id); out = { exams: db.exams }; break;
-    case 'getMonitor': { db.sessions.forEach(expire); out = { serverNow: now, sessions: db.sessions.filter(s => !p.examId || s.examId === p.examId).map(s => ({ ...s, online: s.status === 'Sedang Mengerjakan' && now - s.last < 60000 })).reverse() }; break; }
-    case 'resetSession': {
-      const extra = Math.max(0, +p.extraMinutes || 0), reset = p.resetViolations !== false;
-      const unlockOne = s => { const ne = Math.max(s.end, now) + extra * 60000; if (ne - now < 30000) throw new Error('Waktu ujian ' + s.nama + ' sudah habis. Isi "Tambah waktu" minimal 1 menit.');
-        const mx = (db.exams.find(e => e.id === s.examId) || {}).max || 3; s.status = 'Sedang Mengerjakan'; s.violations = reset ? 0 : Math.max(0, mx - 1); s.end = ne; s.last = now; s.note = 'Dibuka proktor'; };
-      if (p.op === 'unlockAll') { let ok = 0, sk = 0; db.sessions.forEach(s => { if (s.status !== 'Terkunci' || (p.examId && s.examId !== p.examId)) return; try { unlockOne(s); ok++; } catch (e) { sk++; } }); out = { unlocked: ok, skipped: sk }; break; }
-      const s = sess(p.sessionId);
-      if (p.op === 'unlock') unlockOne(s); else if (p.op === 'lock') { s.status = 'Terkunci'; s.note = 'Dikunci proktor'; } else { s.status = 'Selesai'; s.note = 'Diselesaikan proktor'; }
-      out = { ok: true }; break; }
-    case 'getLogs': out = { logs: db.logs.filter(l => !p.sessionId || l.sessionId === p.sessionId).slice().reverse() }; break;
-    default: throw new Error('Aksi tidak dikenal.');
-  }
-  save(); return out;
+async function loadLogs() {
+  const tb = $('#lrows'); if (!tb) return;
+  try {
+    const r = await api('getLogs', { sessionId: A.logSid || '' });
+    tb.innerHTML = r.logs.length ? r.logs.map(l => `<tr>
+      <td class="whitespace-nowrap text-slate-400">${fmtClock(l.time)}</td>
+      <td><div class="font-semibold text-white">${esc(l.nama)}</div><div class="text-xs text-slate-500">${esc(l.nomor)} · ${esc(l.school)}</div></td>
+      <td><span class="badge b-red">${esc(l.type)}</span></td>
+      <td class="max-w-xs truncate text-slate-300" title="${esc(l.detail)}">${esc(l.detail)}</td>
+      <td>${l.n}</td>
+    </tr>`).join('') : `<tr><td colspan="5" class="py-10 text-center text-slate-500">Belum ada log pelanggaran.</td></tr>`;
+  } catch (e) { toast(e.message, 'err'); }
 }
 
-/* =====================================================================
-   BOOT — pulihkan login & lanjutkan ujian setelah refresh
-   ===================================================================== */
-(async function boot() {
-  try {
-    const a = JSON.parse(sessionStorage.getItem('cbt_auth') || 'null');
-    if (a && a.token) { S.token = a.token; S.user = a.user; S.role = a.role; }
-  } catch (e) {}
-  if (S.role === 'admin') return go('admin');
-  if (S.role === 'siswa') {
-    const ex = sessionStorage.getItem('cbt_exam');
-    if (ex) {      // lanjutkan ujian: perlu klik pengguna untuk layar penuh
-      app.innerHTML = `<div class="grid min-h-screen place-items-center p-6 text-center"><div class="glass glow enter max-w-md rounded-3xl p-8"><div class="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-amber-500/15 text-amber-300">${ic('rotate-cw', 'w-7 h-7')}</div>
-        <h2 class="text-xl font-bold text-white">Ujian sedang berlangsung</h2><p class="mt-2 text-sm text-slate-400">Halaman dimuat ulang. Hal ini dicatat sebagai pelanggaran. Tekan lanjutkan untuk kembali ke ujian.</p>
-        <button id="cont" class="btn btn-primary mt-6">${ic('play', 'w-4 h-4')} Lanjutkan ujian</button></div></div>`; icons();
-      $('#cont').onclick = async () => { try { await reqFS(); } catch (e) {} beginExam(ex, true); };
-      return;
-    }
-    return go('siswaDash');
-  }
-  go('gate');
-})();
+/* ==================== INIT ==================== */
+if (loadStore()) {
+  if (S.user.role === 'admin') viewAdmin();
+  else viewSiswaDash();
+} else {
+  viewHome();
+}
 </script>
 </body>
 </html>
