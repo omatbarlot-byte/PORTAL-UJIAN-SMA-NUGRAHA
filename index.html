@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>PORTAL UJIAN </title>
-  <link rel="icon" type="image/jpeg" href="logo.PNG" />
-  <link rel="apple-touch-icon" href="logo.PNG" />
+  <title>PORTAL UJIAN SMA Nugraha</title>
+  <link rel="icon" type="image/png" href="logo sekolah.png" />
+  <link rel="apple-touch-icon" href="logo sekolah.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -232,31 +232,16 @@
 
 <script>
 const CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbyAyOFIzmdXnMpn4RtsNHb_M_dGWWzx-KuEP2u_siB_Qhsoq-0Ev2DX3hSBksTung4a/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycby2BJSOg5e5nFr9arHTz-wHAQPWj2-WHinHdelRfFVtNg2ErsHsTCNfZr5D42acNE28/exec',
   SCHOOL_TITLE: 'SMA NUGRAHA BANDUNG',
-  // Gunakan nama file jika logo_2.jpg satu folder dengan index.html,
-  // atau ganti dengan URL HTTPS langsung jika dibuka via Google Apps Script.
-  LOGO_URL: 'logo.PNG',
+  LOGO_URL: 'logo sekolah.png',
   HEARTBEAT_MS: 20000,
   MONITOR_MS: 8000,
   SUBMIT_GRACE_SEC: 60
 };
 
-// Fallback logo SVG otomatis jika file gambar gagal dimuat browser
-const FALLBACK_LOGO_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-    <circle cx="100" cy="100" r="96" fill="#1e40af" stroke="#ffffff" stroke-width="6"/>
-    <circle cx="100" cy="100" r="70" fill="#facc15" stroke="#ffffff" stroke-width="3"/>
-    <path d="M40 120 Q70 105 100 120 T160 120 L160 155 Q100 185 40 155 Z" fill="#0284c7"/>
-    <rect x="78" y="56" width="44" height="32" rx="4" fill="#ffffff" stroke="#7f1d1d" stroke-width="3"/>
-    <line x1="100" y1="56" x2="100" y2="88" stroke="#7f1d1d" stroke-width="2.5"/>
-    <text x="100" y="34" font-family="Arial,sans-serif" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">NUGRAHA BANDUNG</text>
-    <text x="100" y="182" font-family="Arial,sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">SMA</text>
-  </svg>`
-);
-
 function logoImg(cls) {
-  return `<img src="${esc(CONFIG.LOGO_URL)}" alt="Logo ${esc(CONFIG.SCHOOL_TITLE)}" onerror="this.onerror=null;this.src='${FALLBACK_LOGO_SVG}';" class="${cls}" />`;
+  return `<img src="${esc(CONFIG.LOGO_URL)}" alt="Logo ${esc(CONFIG.SCHOOL_TITLE)}" class="${cls}" />`;
 }
 
 const RULES = [
@@ -283,7 +268,7 @@ function brand(sub = '') {
   return `<div class="flex items-center gap-3.5">
     ${logoImg('h-11 w-11 rounded-full bg-black object-cover shadow-lg shadow-indigo-600/35 ring-1 ring-white/20')}
     <div><div class="text-sm font-extrabold tracking-tight text-white">${esc(CONFIG.SCHOOL_TITLE)}</div>
-      <div class="text-[11px] font-medium text-indigo-200/75">Portal Ujian${sub ? ' · ' + esc(sub) : ''}</div></div>
+      <div class="text-[11px] font-medium text-indigo-200/75">PORTAL UJIAN${sub ? ' · ' + esc(sub) : ''}</div></div>
   </div>`;
 }
 
@@ -407,7 +392,7 @@ function viewHome() {
         ${logoImg('h-24 w-24 rounded-full bg-black object-cover shadow-2xl shadow-indigo-600/40 ring-2 ring-white/20')}
         <div class="text-center">
           <div class="text-sm font-extrabold tracking-tight text-white">${esc(CONFIG.SCHOOL_TITLE)}</div>
-          <div class="text-[11px] font-medium text-indigo-200/75"> Portal Ujian</div>
+          <div class="text-[11px] font-medium text-indigo-200/75">PORTAL UJIAN</div>
         </div>
       </div>
       <div class="text-center">
