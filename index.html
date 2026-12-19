@@ -232,7 +232,7 @@
 
 <script>
 const CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycby2BJSOg5e5nFr9arHTz-wHAQPWj2-WHinHdelRfFVtNg2ErsHsTCNfZr5D42acNE28/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbzQkU-2vHN034fwTGAFn3P285Wn87gM5qnXYTnnOwjglOq7ErSfUWH4LUlj8YSN6nej/exec',
   SCHOOL_TITLE: 'SMA NUGRAHA BANDUNG',
   LOGO_URL: 'logo sekolah.png',
   HEARTBEAT_MS: 20000,
@@ -252,7 +252,7 @@ const RULES = [
 ];
 
 const S = { token: '', user: null, schools: [], exams: [], examsAt: 0, pick: null, session: null, exam: null, serverOffset: 0 };
-const A = { tab: 'mon', filter: '', stf: '', klf: '', q: '', sessions: [], serverNow: 0, edit: null, limit: 100, logSid: '' };
+const A = { tab: 'mon', filter: '', statFilter: '', stf: '', klf: '', q: '', sessions: [], logs: [], serverNow: 0, edit: null, limit: 100, logSid: '' };
 let timers = [], cleanExam = null, lockTimer = null, deferredInstall = null;
 
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
@@ -677,8 +677,12 @@ function viewLocked() {
   app.innerHTML = `<div class="grid min-h-screen place-items-center px-5 py-10">
     <div class="glass glow enter w-full max-w-md rounded-[2rem] p-8 text-center">
       <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-red-500/20 text-red-400 ring-1 ring-red-400/30">${ic('lock', 'w-8 h-8')}</div>
-      <h2 class="mt-4 text-2xl font-extrabold text-white">Ujian Terkunci</h2>
+      <h2 class="mt-4 text-2xl font-extrabold text-white">Ujian Terkunci${s.lockCount ? ` (Ke-${s.lockCount})` : ''}</h2>
       <p class="mt-2 text-sm leading-relaxed text-slate-300">${esc(s.note || 'Anda melebihi batas pelanggaran. Hubungi guru/proktor untuk membuka kembali.')}</p>
+      <div id="unlockCountdownWrap" class="mt-5 rounded-2xl border border-indigo-400/30 bg-indigo-950/40 p-4 ${s.unlockAt ? '' : 'hidden'}">
+        <div class="text-xs font-semibold uppercase tracking-wider text-indigo-300">Terbuka otomatis dalam</div>
+        <div id="unlockCountdown" class="mt-1 text-3xl font-extrabold tabular-nums text-white">--:--</div>
+      </div>
       <div class="mt-6 flex flex-col gap-2.5">
         <button id="chk" class="btn btn-primary w-full py-3">${ic('refresh-cw', 'w-4 h-4')} Cek Status</button>
         <button id="home" class="btn btn-ghost w-full py-3">Kembali ke Dashboard</button>
@@ -686,6 +690,7 @@ function viewLocked() {
     </div>
   </div>`;
   icons();
+
   const check = async () => {
     try {
       const r = await api('heartbeat', { sessionId: S.session.id, wantLink: true });
@@ -700,27 +705,50 @@ function viewLocked() {
       }
     } catch (e) { toast(e.message, 'err'); }
   };
+
   $('#chk').onclick = check;
   $('#home').onclick = () => { S.examsAt = 0; viewSiswaDash(); };
+
+  let autoChecked = false;
+  timers.push(setInterval(() => {
+    const unlockAt = S.session.unlockAt || 0;
+    const cd = $('#unlockCountdown');
+    if (!unlockAt || !cd) return;
+    const now = Date.now() + S.serverOffset;
+    const rem = unlockAt - now;
+    if (rem <= 0) {
+      cd.textContent = '00:00';
+      if (!autoChecked) { autoChecked = true; check(); }
+    } else {
+      cd.textContent = fmtRemainMs(rem);
+    }
+  }, 1000));
+
   lockTimer = setInterval(check, 10000);
 }
 
-/* ==================== E. DASHBOARD GURU / ADMIN ==================== */
+/* ==================== E. DASHBOARD GURU / ADMIN (SIDEBAR KIRI) ==================== */
 function viewAdmin() {
   clearTimers();
   document.body.classList.remove('in-exam');
   const u = S.user;
-  app.innerHTML = `<div class="mx-auto min-h-screen max-w-6xl px-5 py-7">
-    <header class="glass enter mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl px-5 py-3.5">
-      ${brand(u.nama + ' · ' + (u.wildcard ? 'Semua Sekolah' : u.school))}
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button data-tab="mon" class="tab ${A.tab === 'mon' ? 'active' : ''}">${ic('activity', 'w-4 h-4')} Monitoring</button>
-        <button data-tab="exam" class="tab ${A.tab === 'exam' ? 'active' : ''}">${ic('settings', 'w-4 h-4')} Pengaturan Ujian</button>
-        <button data-tab="log" class="tab ${A.tab === 'log' ? 'active' : ''}">${ic('shield-alert', 'w-4 h-4')} Log</button>
-        <button id="out" class="btn btn-ghost ml-1 px-3 py-2 text-xs">${ic('log-out', 'w-4 h-4')} Keluar</button>
+  app.innerHTML = `<div class="mx-auto flex min-h-screen max-w-7xl flex-col gap-5 px-4 py-6 lg:flex-row lg:items-start lg:px-6">
+    <!-- Sidebar Kiri -->
+    <aside class="glass enter flex w-full shrink-0 flex-col rounded-3xl p-4 lg:sticky lg:top-6 lg:w-64">
+      <div class="mb-5 px-1">${brand(u.nama + ' · ' + (u.wildcard ? 'Semua Sekolah' : u.school))}</div>
+      <nav class="flex flex-col gap-1.5">
+        <button data-tab="mon" class="tab w-full justify-start ${A.tab === 'mon' ? 'active' : ''}">${ic('activity', 'w-4 h-4')} Monitoring</button>
+        <button data-tab="stat" class="tab w-full justify-start ${A.tab === 'stat' ? 'active' : ''}">${ic('bar-chart-3', 'w-4 h-4')} Statistik</button>
+        <button data-tab="exam" class="tab w-full justify-start ${A.tab === 'exam' ? 'active' : ''}">${ic('settings', 'w-4 h-4')} Pengaturan Ujian</button>
+        <button data-tab="log" class="tab w-full justify-start ${A.tab === 'log' ? 'active' : ''}">${ic('shield-alert', 'w-4 h-4')} Log</button>
+      </nav>
+      <div class="mt-5 border-t border-slate-700/50 pt-4">
+        <button id="out" class="btn btn-ghost w-full justify-start px-4 py-2.5 text-xs text-red-300 hover:text-red-200">${ic('log-out', 'w-4 h-4')} Keluar</button>
       </div>
-    </header>
-    <div id="panel" class="enter-delay-1"></div>
+    </aside>
+
+    <!-- Konten Utama Kanan -->
+    <main id="panel" class="enter-delay-1 min-w-0 flex-1"></main>
   </div>`;
   $('#out').onclick = () => logout();
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
@@ -729,6 +757,7 @@ function viewAdmin() {
     viewAdmin();
   });
   if (A.tab === 'exam') panelExam();
+  else if (A.tab === 'stat') panelStats();
   else if (A.tab === 'log') panelLogs();
   else panelMonitor();
   icons();
@@ -792,6 +821,7 @@ function panelMonitor() {
         <div class="flex flex-wrap gap-2">
           <select id="flt" class="input !w-auto !py-2 text-sm"><option value="">Semua ujian</option>${S.exams.map(e => `<option value="${esc(e.id)}" ${A.filter === e.id ? 'selected' : ''}>${esc(e.name)} — ${esc(e.school)}</option>`).join('')}</select>
           <button id="unlockAll" class="btn btn-green px-3.5 py-2 text-xs">${ic('lock-open', 'w-3.5 h-3.5')} Buka semua kunci</button>
+          <button id="delAllMon" class="btn btn-red px-3.5 py-2 text-xs">${ic('trash-2', 'w-3.5 h-3.5')} Hapus semua</button>
           <button id="rl" class="btn btn-ghost px-3 py-2 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')}</button>
         </div>
       </div>
@@ -812,7 +842,28 @@ function panelMonitor() {
     el.innerHTML = '<option value="">Semua kelas</option>' + r.classes.map(k => `<option value="${esc(k)}" ${A.klf === k ? 'selected' : ''}>${esc(k)}</option>`).join('');
   }).catch(() => {});
   $('#flt').onchange = e => { A.filter = e.target.value; loadMonitor(); };
-  $('#rl').onclick = loadMonitor; $('#unlockAll').onclick = () => unlockModal({ all: true }); loadMonitor(); icons();
+  $('#rl').onclick = loadMonitor;
+  $('#unlockAll').onclick = () => unlockModal({ all: true });
+  $('#delAllMon').onclick = () => {
+    if (!A.sessions.length) return toast('Tidak ada data sesi untuk dihapus.', 'info');
+    modal({
+      title: 'Hapus semua sesi monitoring?',
+      icon: 'trash-2',
+      tone: 'red',
+      body: A.filter
+        ? 'Semua sesi siswa pada ujian yang sedang dipilih akan dihapus permanen.'
+        : 'Semua sesi siswa di tabel monitoring akan dihapus permanen.',
+      actions: [{ label: 'Batal' }, { label: 'Hapus semua', cls: 'btn-red', fn: async () => {
+        try {
+          await api('deleteAllSessions', { examId: A.filter || '' });
+          A.sessions = [];
+          drawMonitor();
+          toast('Semua sesi monitoring berhasil dihapus.', 'ok');
+        } catch (e) { toast(e.message, 'err'); return false; }
+      }}]
+    });
+  };
+  loadMonitor(); icons();
   timers.push(setInterval(() => { if (!document.hidden) loadMonitor(); }, CONFIG.MONITOR_MS));
 }
 
@@ -842,7 +893,8 @@ function drawMonitor() {
       <td><span class="badge ${b}">${esc(s.status)}</span>${s.note ? `<div class="mt-0.5 max-w-[14rem] truncate text-[11px] text-slate-500" title="${esc(s.note)}">${esc(s.note)}</div>` : ''}</td><td class="text-slate-400">${fmtClock(s.last)}</td><td class="whitespace-nowrap tabular-nums ${s.end - A.serverNow <= 0 ? 'text-red-300' : 'text-slate-300'}">${remain(s)}</td>
       <td class="whitespace-nowrap text-right">${s.status !== 'Sedang Mengerjakan' ? `<button data-op="unlock" data-id="${s.id}" class="btn ${s.status === 'Terkunci' ? 'btn-green' : 'btn-ghost'} px-2.5 py-1.5 text-xs">${s.status === 'Terkunci' ? 'Buka kunci' : 'Buka lagi'}</button>` : ''}
         ${s.status === 'Sedang Mengerjakan' ? `<button data-op="lock" data-id="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs text-red-300">Kunci</button><button data-op="finish" data-id="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs">Selesai</button>` : ''}
-        <button data-log="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs" title="Lihat log">Log</button></td></tr>`;
+        <button data-log="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs" title="Lihat log">Log</button>
+        <button data-del-ses="${s.id}" class="btn btn-ghost px-2.5 py-1.5 text-xs text-red-300" title="Hapus sesi">${ic('trash-2', 'w-3.5 h-3.5')}</button></td></tr>`;
   }).join('') : `<tr><td colspan="8" class="py-12 text-center text-slate-500">${L.length ? 'Tidak ada hasil untuk filter ini.' : 'Belum ada siswa yang memulai ujian.'}</td></tr>`;
   const more = $('#more'); if (more) { more.innerHTML = F.length > V.length ? `<button id="moreb" class="btn btn-ghost text-sm">Tampilkan 100 lagi (${V.length} dari ${F.length})</button>` : (F.length > 100 ? `<span class="text-xs text-slate-500">Menampilkan semua ${F.length} peserta</span>` : ''); const mb = $('#moreb'); if (mb) mb.onclick = () => { A.limit += 100; drawMonitor(); }; }
   tb.querySelectorAll('[data-op]').forEach(b => b.onclick = async () => {
@@ -851,6 +903,23 @@ function drawMonitor() {
     try { await api('resetSession', { sessionId: b.dataset.id, op: b.dataset.op }); toast(names[b.dataset.op] + ' berhasil.', 'ok'); loadMonitor(); } catch (e) { toast(e.message, 'err'); }
   });
   tb.querySelectorAll('[data-log]').forEach(b => b.onclick = () => { A.tab = 'log'; A.logSid = b.dataset.log; viewAdmin(); icons(); });
+  tb.querySelectorAll('[data-del-ses]').forEach(b => b.onclick = () => {
+    const s = A.sessions.find(x => x.id === b.dataset.delSes);
+    modal({
+      title: 'Hapus sesi siswa?',
+      icon: 'trash-2',
+      tone: 'red',
+      body: `Sesi ujian atas nama <strong>${esc(s ? s.nama : '')}</strong> akan dihapus permanen.`,
+      actions: [{ label: 'Batal' }, { label: 'Hapus', cls: 'btn-red', fn: async () => {
+        try {
+          await api('deleteSession', { sessionId: b.dataset.delSes });
+          A.sessions = A.sessions.filter(x => x.id !== b.dataset.delSes);
+          drawMonitor();
+          toast('Sesi berhasil dihapus.', 'ok');
+        } catch (e) { toast(e.message, 'err'); return false; }
+      }}]
+    });
+  });
   icons();
 }
 
@@ -879,34 +948,275 @@ function unlockModal({ id, nama, all }) {
   });
 }
 
+/* ==================== F. STATISTIK UJIAN ==================== */
+function panelStats() {
+  $('#panel').innerHTML = `<section class="glass glow rounded-3xl p-6 mb-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 class="flex items-center gap-2 text-lg font-bold text-white">${ic('bar-chart-3', 'w-5 h-5 text-indigo-300')} Statistik Ujian</h3>
+        <p class="mt-0.5 text-xs text-slate-400">Ringkasan partisipasi, progres kelas, dan jenis pelanggaran.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <select id="st_flt" class="input !w-auto !py-2 text-sm">
+          <option value="">Semua ujian</option>
+          ${S.exams.map(e => `<option value="${esc(e.id)}" ${A.statFilter === e.id ? 'selected' : ''}>${esc(e.name)} — ${esc(e.school)}</option>`).join('')}
+        </select>
+        <button id="st_csv" class="btn btn-green px-3.5 py-2 text-xs">${ic('download', 'w-3.5 h-3.5')} Export CSV</button>
+        <button id="st_rl" class="btn btn-ghost px-3 py-2 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')}</button>
+      </div>
+    </div>
+  </section>
+  <div id="st_cards" class="mb-5 grid grid-cols-2 gap-3.5 sm:grid-cols-4"></div>
+  <div class="grid gap-5 lg:grid-cols-5 mb-5">
+    <section class="glass rounded-3xl p-6 lg:col-span-3">
+      <h4 class="mb-4 flex items-center gap-2 font-bold text-white">${ic('pie-chart', 'w-4 h-4 text-sky-300')} Distribusi Status Peserta</h4>
+      <div id="st_dist" class="space-y-4"></div>
+    </section>
+    <section class="glass rounded-3xl p-6 lg:col-span-2">
+      <h4 class="mb-4 flex items-center gap-2 font-bold text-white">${ic('shield-alert', 'w-4 h-4 text-red-300')} Top Jenis Pelanggaran</h4>
+      <div id="st_vtypes" class="space-y-3"></div>
+    </section>
+  </div>
+  <div class="grid gap-5 lg:grid-cols-2">
+    <section class="glass rounded-3xl p-6">
+      <h4 class="mb-4 flex items-center gap-2 font-bold text-white">${ic('users', 'w-4 h-4 text-indigo-300')} Statistik per Kelas</h4>
+      <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Kelas</th><th>Total</th><th>Selesai</th><th>Aktif</th><th>Kunci</th><th>Pelanggaran</th></tr></thead><tbody id="st_kelas"></tbody></table></div>
+    </section>
+    <section class="glass rounded-3xl p-6">
+      <h4 class="mb-4 flex items-center gap-2 font-bold text-white">${ic('book-open', 'w-4 h-4 text-emerald-300')} Statistik per Ujian</h4>
+      <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Ujian</th><th>Total</th><th>Selesai</th><th>%</th><th>Pelanggaran</th></tr></thead><tbody id="st_exam"></tbody></table></div>
+    </section>
+  </div>`;
+  $('#st_flt').onchange = e => { A.statFilter = e.target.value; loadStats(); };
+  $('#st_rl').onclick = loadStats;
+  $('#st_csv').onclick = exportStatsCSV;
+  loadStats(); icons();
+}
+
+async function loadStats() {
+  try {
+    const [mRes, lRes] = await Promise.all([
+      api('getMonitor', { examId: A.statFilter || '' }),
+      api('getLogs', { sessionId: '' })
+    ]);
+    A.sessions = mRes.sessions || [];
+    A.logs = lRes.logs || [];
+    A.serverNow = mRes.serverNow || Date.now();
+    renderStats();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function renderStats() {
+  const L = A.sessions;
+  const total = L.length;
+  const done = L.filter(s => s.status === 'Selesai').length;
+  const run = L.filter(s => s.status === 'Sedang Mengerjakan').length;
+  const lock = L.filter(s => s.status === 'Terkunci').length;
+  const totalViol = L.reduce((acc, s) => acc + (Number(s.violations) || 0), 0);
+  const avgViol = total ? (totalViol / total).toFixed(2) : '0.00';
+  const pctDone = total ? Math.round((done / total) * 100) : 0;
+  const pctRun = total ? Math.round((run / total) * 100) : 0;
+  const pctLock = total ? Math.round((lock / total) * 100) : 0;
+
+  const cards = $('#st_cards'); if (!cards) return;
+  cards.innerHTML = [
+    ['Total peserta', total, 'users', 'text-slate-100', 'from-slate-500/20 to-slate-800/10'],
+    ['Tingkat selesai', `${pctDone}%`, 'check-circle-2', 'text-emerald-300', 'from-emerald-500/20 to-emerald-900/10'],
+    ['Rata-rata pelanggaran', avgViol, 'shield-alert', 'text-amber-300', 'from-amber-500/20 to-amber-900/10'],
+    ['Peserta terkunci', lock, 'lock', 'text-red-300', 'from-red-500/20 to-red-900/10']
+  ].map(x => `<div class="glass card-lift rounded-2xl bg-gradient-to-br ${x[4]} p-4"><div class="flex items-center gap-2 text-xs font-medium text-slate-400">${ic(x[2], 'w-4 h-4')} ${x[0]}</div><div class="mt-1.5 text-3xl font-extrabold tabular-nums ${x[3]}">${x[1]}</div></div>`).join('');
+
+  const dist = $('#st_dist');
+  if (dist) {
+    dist.innerHTML = [
+      ['Selesai', done, pctDone, 'bg-emerald-500', 'text-emerald-300'],
+      ['Sedang Mengerjakan', run, pctRun, 'bg-indigo-500', 'text-indigo-300'],
+      ['Terkunci', lock, pctLock, 'bg-red-500', 'text-red-300']
+    ].map(r => `<div>
+      <div class="mb-1.5 flex items-center justify-between text-sm">
+        <span class="font-semibold text-slate-200">${r[0]}</span>
+        <span class="tabular-nums font-bold ${r[4]}">${r[1]} <span class="text-xs font-normal text-slate-400">(${r[2]}%)</span></span>
+      </div>
+      <div class="h-3 w-full overflow-hidden rounded-full bg-slate-800/80">
+        <div class="h-full rounded-full ${r[3]} transition-all duration-500" style="width:${r[2]}%"></div>
+      </div>
+    </div>`).join('');
+  }
+
+  // Top jenis pelanggaran
+  const vBox = $('#st_vtypes');
+  if (vBox) {
+    const vMap = {};
+    A.logs.forEach(l => {
+      const k = l.type || 'lainnya';
+      vMap[k] = (vMap[k] || 0) + 1;
+    });
+    const vList = Object.entries(vMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const vMax = vList.length ? vList[0][1] : 1;
+    vBox.innerHTML = vList.length ? vList.map(([k, cnt]) => `<div>
+      <div class="mb-1 flex items-center justify-between text-xs">
+        <span class="font-semibold text-slate-200">${esc(k)}</span>
+        <span class="tabular-nums text-red-300 font-bold">${cnt}x</span>
+      </div>
+      <div class="h-2 w-full overflow-hidden rounded-full bg-slate-800/80">
+        <div class="h-full rounded-full bg-red-500/80" style="width:${Math.round((cnt / vMax) * 100)}%"></div>
+      </div>
+    </div>`).join('') : `<div class="py-6 text-center text-sm text-slate-500">Belum ada pelanggaran tercatat.</div>`;
+  }
+
+  // Per kelas
+  const kMap = {};
+  L.forEach(s => {
+    const k = s.kelas || 'Tanpa Kelas';
+    if (!kMap[k]) kMap[k] = { total: 0, done: 0, run: 0, lock: 0, viol: 0 };
+    kMap[k].total++;
+    if (s.status === 'Selesai') kMap[k].done++;
+    else if (s.status === 'Terkunci') kMap[k].lock++;
+    else kMap[k].run++;
+    kMap[k].viol += Number(s.violations) || 0;
+  });
+  const kRows = Object.entries(kMap).sort((a, b) => a[0].localeCompare(b[0]));
+  const kTb = $('#st_kelas');
+  if (kTb) {
+    kTb.innerHTML = kRows.length ? kRows.map(([k, v]) => `<tr>
+      <td class="font-semibold text-white">${esc(k)}</td>
+      <td class="tabular-nums">${v.total}</td>
+      <td class="tabular-nums text-emerald-300">${v.done}</td>
+      <td class="tabular-nums text-indigo-300">${v.run}</td>
+      <td class="tabular-nums text-red-300">${v.lock}</td>
+      <td class="tabular-nums"><span class="badge ${v.viol ? 'b-red' : 'b-slate'}">${v.viol}</span></td>
+    </tr>`).join('') : `<tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada data sesi ujian.</td></tr>`;
+  }
+
+  // Per ujian
+  const eMap = {};
+  L.forEach(s => {
+    const k = s.examName || 'Ujian';
+    if (!eMap[k]) eMap[k] = { total: 0, done: 0, viol: 0 };
+    eMap[k].total++;
+    if (s.status === 'Selesai') eMap[k].done++;
+    eMap[k].viol += Number(s.violations) || 0;
+  });
+  const eRows = Object.entries(eMap).sort((a, b) => b[1].total - a[1].total);
+  const eTb = $('#st_exam');
+  if (eTb) {
+    eTb.innerHTML = eRows.length ? eRows.map(([k, v]) => {
+      const p = v.total ? Math.round((v.done / v.total) * 100) : 0;
+      return `<tr>
+        <td class="max-w-[12rem] truncate font-semibold text-white" title="${esc(k)}">${esc(k)}</td>
+        <td class="tabular-nums">${v.total}</td>
+        <td class="tabular-nums text-emerald-300">${v.done}</td>
+        <td class="tabular-nums font-bold text-indigo-200">${p}%</td>
+        <td class="tabular-nums"><span class="badge ${v.viol ? 'b-red' : 'b-slate'}">${v.viol}</span></td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="5" class="py-8 text-center text-slate-500">Belum ada data ujian.</td></tr>`;
+  }
+  icons();
+}
+
+function exportStatsCSV() {
+  const L = A.sessions;
+  if (!L.length) return toast('Tidak ada data untuk diekspor.', 'info');
+  const kMap = {};
+  L.forEach(s => {
+    const k = s.kelas || 'Tanpa Kelas';
+    if (!kMap[k]) kMap[k] = { total: 0, done: 0, run: 0, lock: 0, viol: 0 };
+    kMap[k].total++;
+    if (s.status === 'Selesai') kMap[k].done++;
+    else if (s.status === 'Terkunci') kMap[k].lock++;
+    else kMap[k].run++;
+    kMap[k].viol += Number(s.violations) || 0;
+  });
+  const lines = [['Kelas', 'Total Peserta', 'Selesai', 'Sedang Mengerjakan', 'Terkunci', 'Total Pelanggaran'].join(',')];
+  Object.entries(kMap).sort((a, b) => a[0].localeCompare(b[0])).forEach(([k, v]) => {
+    lines.push([`"${k.replace(/"/g, '""')}"`, v.total, v.done, v.run, v.lock, v.viol].join(','));
+  });
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `statistik-ujian-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('CSV statistik berhasil diunduh.', 'ok');
+}
+
+/* ==================== G. LOG PELANGGARAN ==================== */
 async function panelLogs() {
   $('#panel').innerHTML = `<section class="glass glow rounded-3xl p-6">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
       <h3 class="flex items-center gap-2 font-bold text-white">${ic('shield-alert', 'w-5 h-5 text-red-300')} Log Pelanggaran</h3>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         ${A.logSid ? `<button id="clrLog" class="btn btn-ghost px-3 py-1.5 text-xs">Tampilkan semua</button>` : ''}
+        <button id="delAllLog" class="btn btn-red px-3 py-1.5 text-xs">${ic('trash-2', 'w-3.5 h-3.5')} Hapus semua</button>
         <button id="rlLog" class="btn btn-ghost px-3 py-1.5 text-xs">${ic('refresh-cw', 'w-3.5 h-3.5')} Muat ulang</button>
       </div>
     </div>
-    <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Waktu</th><th>Siswa</th><th>Jenis</th><th>Detail</th><th>Ke</th></tr></thead><tbody id="lrows"></tbody></table></div>
+    <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Waktu</th><th>Siswa</th><th>Jenis</th><th>Detail</th><th>Ke</th><th></th></tr></thead><tbody id="lrows"></tbody></table></div>
   </section>`;
   $('#rlLog').onclick = loadLogs;
   if ($('#clrLog')) $('#clrLog').onclick = () => { A.logSid = ''; panelLogs(); };
+  $('#delAllLog').onclick = () => {
+    if (!A.logs.length) return toast('Tidak ada log untuk dihapus.', 'info');
+    modal({
+      title: 'Hapus semua log pelanggaran?',
+      icon: 'trash-2',
+      tone: 'red',
+      body: A.logSid
+        ? 'Semua catatan pelanggaran untuk siswa yang sedang dipilih akan dihapus permanen.'
+        : 'Seluruh catatan log pelanggaran akan dihapus permanen.',
+      actions: [{ label: 'Batal' }, { label: 'Hapus semua', cls: 'btn-red', fn: async () => {
+        try {
+          await api('deleteAllLogs', { sessionId: A.logSid || '' });
+          A.logs = [];
+          drawLogs();
+          toast('Semua log berhasil dihapus.', 'ok');
+        } catch (e) { toast(e.message, 'err'); return false; }
+      }}]
+    });
+  };
   loadLogs(); icons();
 }
 
 async function loadLogs() {
-  const tb = $('#lrows'); if (!tb) return;
   try {
     const r = await api('getLogs', { sessionId: A.logSid || '' });
-    tb.innerHTML = r.logs.length ? r.logs.map(l => `<tr>
-      <td class="whitespace-nowrap text-slate-400">${fmtClock(l.time)}</td>
-      <td><div class="font-semibold text-white">${esc(l.nama)}</div><div class="text-xs text-slate-500">${esc(l.nomor)} · ${esc(l.school)}</div></td>
-      <td><span class="badge b-red">${esc(l.type)}</span></td>
-      <td class="max-w-xs truncate text-slate-300" title="${esc(l.detail)}">${esc(l.detail)}</td>
-      <td>${l.n}</td>
-    </tr>`).join('') : `<tr><td colspan="5" class="py-10 text-center text-slate-500">Belum ada log pelanggaran.</td></tr>`;
+    A.logs = r.logs || [];
+    drawLogs();
   } catch (e) { toast(e.message, 'err'); }
+}
+
+function drawLogs() {
+  const tb = $('#lrows'); if (!tb) return;
+  tb.innerHTML = A.logs.length ? A.logs.map((l, i) => `<tr>
+    <td class="whitespace-nowrap text-slate-400">${fmtClock(l.time)}</td>
+    <td><div class="font-semibold text-white">${esc(l.nama)}</div><div class="text-xs text-slate-500">${esc(l.nomor)} · ${esc(l.school)}</div></td>
+    <td><span class="badge b-red">${esc(l.type)}</span></td>
+    <td class="max-w-xs truncate text-slate-300" title="${esc(l.detail)}">${esc(l.detail)}</td>
+    <td>${l.n}</td>
+    <td class="whitespace-nowrap text-right">
+      <button data-del-log="${i}" class="btn btn-ghost px-2.5 py-1.5 text-xs text-red-300" title="Hapus log">${ic('trash-2', 'w-3.5 h-3.5')}</button>
+    </td>
+  </tr>`).join('') : `<tr><td colspan="6" class="py-10 text-center text-slate-500">Belum ada log pelanggaran.</td></tr>`;
+  tb.querySelectorAll('[data-del-log]').forEach(b => b.onclick = () => {
+    const idx = Number(b.dataset.delLog);
+    const l = A.logs[idx]; if (!l) return;
+    modal({
+      title: 'Hapus log pelanggaran?',
+      icon: 'trash-2',
+      tone: 'red',
+      body: `Log <strong>${esc(l.type)}</strong> milik <strong>${esc(l.nama)}</strong> akan dihapus permanen.`,
+      actions: [{ label: 'Batal' }, { label: 'Hapus', cls: 'btn-red', fn: async () => {
+        try {
+          await api('deleteLog', { logId: l.id || '', sessionId: l.sessionId || A.logSid || '', time: l.time, type: l.type });
+          A.logs.splice(idx, 1);
+          drawLogs();
+          toast('Log berhasil dihapus.', 'ok');
+        } catch (e) { toast(e.message, 'err'); return false; }
+      }}]
+    });
+  });
+  icons();
 }
 
 /* ==================== INIT ==================== */
